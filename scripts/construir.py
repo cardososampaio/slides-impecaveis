@@ -279,6 +279,22 @@ def contraindicacoes(s, n, lay, imgs):
             aviso(f'slide {n} (imagem-total): "{k}" é documento e a tela cheia corta a página. Use "dividido" ou marque "conter": true.')
 
 
+def pre_voo(s, n, lay):
+    """Pré-voo estático (v2.0): estimativa barata de cabimento, sem navegador. Só AVISO, nunca bloqueia.
+    Um slide com texto demais quase sempre desce até o piso e reprova o encaixe no verificar.py;
+    avisar aqui evita uma rodada inteira de Chromium. Os números são estimativas, não medidas."""
+    pouco_texto = {"capa", "secao", "afirmacao", "citacao", "numero", "pergunta", "imagem-total", "fechamento"}
+    orcamento = 2500 if lay == "referencias" else (400 if lay in pouco_texto else 1000)
+    total = sum(len(t) for t in textos_do_slide(s))
+    if total > orcamento:
+        aviso(f"slide {n} ({lay}): pré-voo (estimativa, não bloqueia): {total} caracteres visíveis, acima de ~{orcamento} "
+              f"para este layout. Corte texto ou divida o slide antes de verificar.")
+    titulo = (s.get("titulo") or "")
+    if lay != "evidencia" and len(titulo) > 90:
+        aviso(f"slide {n} ({lay}): pré-voo (estimativa, não bloqueia): título com {len(titulo)} caracteres. "
+              "A afirmação cabe em duas linhas (até 90 caracteres).")
+
+
 def tema_automatico(deck):
     """Tema escolhido pelo contrato (perfil, mundo, público, sala), sem construir amostras."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -410,6 +426,7 @@ def validar(deck, proj: Path):
             aviso(f"slide {n}: layout livre. Os pisos de fonte e a ocupação serão medidos como em qualquer outro.")
         validar_ext(s, n, lay)
         contraindicacoes(s, n, lay, imgs)
+        pre_voo(s, n, lay)
         if not s.get("apendice"):  # apêndice fica fora da regra dos três layouts iguais
             seq.append((n, lay))
         for t in textos_do_slide(s):

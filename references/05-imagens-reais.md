@@ -20,9 +20,9 @@ A diretiva pede "somente informações reais, imagens e tudo que for pertinente"
 Busque o objeto concreto, não a categoria. "Capitol 1846 engraving" encontra algo que "government building" nunca encontra. Pense no que a plateia reconheceria (o prédio, o documento, o mapa, o rosto) e use os termos do acervo, que em geral estão em inglês.
 
 ```
-python3 scripts/imagens.py buscar loc "federalist papers 1788" --n 12
-python3 scripts/imagens.py buscar nasa "rio de janeiro" --n 12
-python3 scripts/imagens.py buscar met "engraving washington" --n 12
+python3 scripts/imagens.py buscar loc "federalist papers 1788" --n 6
+python3 scripts/imagens.py buscar nasa "rio de janeiro" --n 6
+python3 scripts/imagens.py buscar met "engraving washington" --n 6
 ```
 
 A busca lista identificador, título, data e um resumo dos direitos. Baixe uma por vez.

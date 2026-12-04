@@ -20,6 +20,16 @@ Mede em cada slide:
 
 Saídas em PROJETO/verificacao/: relatorio.json, relatorio.md, slides/sNNN.png, slides/sNNN_marcas.jpg, folhas/folha_NN.jpg
 Código de saída 1 se qualquer condição automática falhar. A aprovação vem depois (scripts/fazer.py).
+
+Economia (v2.0): --incremental remede só os slides alterados e os vizinhos imediatos, reaproveitando
+a medição dos demais de verificacao/cache.json. O hash de um slide cobre o conteúdo do slide, o
+tema, os limites, ajustes_tema, secoes e os arquivos de imagem que ele usa; qualquer mudança
+nesses itens invalida o slide. O teste offline também é cacheado por hash do build. O relatório
+JSON guarda o detalhe completo só dos slides com falha; os slides OK entram resumidos
+(slide, layout, corpo, vazio, situação e as flags *_ok), o que basta para a trava e para o
+fazer.py. --sem-folhas e --sem-marcas pulam as folhas de contato e as imagens marcadas
+(só para rascunho rápido: o --final sempre gera tudo). --sem-offline pula o segundo
+lançamento do Chromium (só para rascunho rápido; o relatório registra que não foi testado).
 """
 from __future__ import annotations
 
@@ -33,6 +43,87 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import medir  # noqa: E402
+
+CACHE_VERSAO = 1
+
+
+def _dedo_imagem(proj: Path, arquivo):
+    """(tamanho, mtime) do arquivo de imagem; "ausente" se não existir. Barato e invalida o slide se a imagem mudar."""
+    if not arquivo:
+        return None
+    p = proj / arquivo
+    try:
+        st = p.stat()
+        return [st.st_size, st.st_nlink, int(st.st_mtime_ns)]
+    except OSError:
+        return "ausente"
+
+
+def _imagens_do_slide(s, deck):
+    """Nomes de imagem usados por um slide (campos diretos, colunas, cartões e HTML livre)."""
+    imgs = deck.get("imagens") or {}
+    chaves = [s.get("imagem")] + list(s.get("imagens") or [])
+    chaves += [c.get("imagem") for c in (s.get("colunas") or []) + (s.get("cartoes") or [])]
+    import re
+    chaves += re.findall(r"\{\{img:([\w-]+)\}\}", s.get("html") or "")
+    return [imgs[k].get("arquivo") for k in chaves if k and k in imgs]
+
+
+def hash_slide(deck, proj: Path, n: int, lim):
+    """Hash do slide n: conteúdo do slide + tudo que muda o render dele (tema, limites, ajustes, seções, imagens)."""
+    s = (deck.get("slides") or [])[n - 1]
+    base = {"slide": s, "tema": deck.get("tema"), "limites": lim, "ajustes_tema": deck.get("ajustes_tema"),
+            "secoes": deck.get("secoes"),
+            "imagens": [_dedo_imagem(proj, a) for a in _imagens_do_slide(s, deck)]}
+    return hashlib.sha256(json.dumps(base, ensure_ascii=False, sort_keys=True).encode("utf8")).hexdigest()[:16]
+
+
+def selecionar_remedidos(deck, proj: Path, lim, cache, incremental: bool):
+    """Decide o que medir de novo. Devolve (cache_slides, hashes_slide, alterados, remedidos, reaproveitados).
+    Alterado = hash diferente do cache ou captura ausente. Remedido = alterados + vizinhos imediatos
+    ("quase iguais" e "três iguais" olham para os lados). Sem --incremental, tudo é remedido."""
+    cache_slides = cache.get("slides") or {}
+    hashes_slide = {n: hash_slide(deck, proj, n, lim) for n in range(1, len(deck.get("slides") or []) + 1)}
+    alterados = {n for n, h in hashes_slide.items()
+                 if cache_slides.get(str(n), {}).get("hash") != h
+                 or not (proj / "verificacao" / "slides" / f"s{n:03d}.png").is_file()}
+    remedidos = set()
+    if incremental:
+        remedidos = set(alterados)
+        for n in list(alterados):  # vizinhos imediatos: "quase iguais" e "três iguais" olham para os lados
+            remedidos |= {n - 1, n + 1} & set(hashes_slide)
+    else:
+        remedidos = set(hashes_slide)
+    reaproveitados = sorted(set(hashes_slide) - remedidos) if incremental else []
+    return cache_slides, hashes_slide, alterados, remedidos, reaproveitados
+
+
+def carregar_cache(proj: Path):
+    p = proj / "verificacao" / "cache.json"
+    try:
+        c = json.loads(p.read_text(encoding="utf8")) if p.is_file() else {}
+    except ValueError:
+        return {}
+    return c if isinstance(c, dict) and c.get("versao") == CACHE_VERSAO else {}
+
+
+def salvar_cache(proj: Path, cache):
+    (proj / "verificacao").mkdir(parents=True, exist_ok=True)
+    (proj / "verificacao" / "cache.json").write_text(json.dumps(cache, ensure_ascii=False), encoding="utf8")
+
+
+def resumir_slide(s):
+    """Slide OK, compacto, para o relatorio.json: só o que a trava e o fazer.py precisam ler."""
+    if not s.get("automatico_ok"):
+        return s
+    chaves = ("slide", "layout", "titulo", "corpo_px", "titulo_px", "menor_fonte_px", "fracao_vazia", "maior_vazio",
+              "fontes_ok", "tela_ocupada", "encaixe_ok", "contraste_ok", "enfeites_ok", "estado_final_ok",
+              "retrato_ok", "imagem_real", "visual", "arte_de_preenchimento", "quase_igual_ao_anterior",
+              "anim", "apendice", "automatico_ok")
+    out = {k: s.get(k) for k in chaves}
+    out["n_avisos"] = len(s.get("avisos") or [])
+    out["situacao"] = "ok"
+    return out
 
 
 def dhash(png, n=16):
@@ -149,6 +240,10 @@ def main():
     ap.add_argument("projeto")
     ap.add_argument("--slides", help="só estes slides, ex.: 1-5,9 (para conferir um lote)")
     ap.add_argument("--curto", action="store_true", help="imprime uma linha só (o relatório completo continua em verificacao/)")
+    ap.add_argument("--incremental", action="store_true", help="remede só os slides alterados e os vizinhos (usa verificacao/cache.json)")
+    ap.add_argument("--sem-folhas", action="store_true", help="não gera as folhas de contato (só rascunho rápido)")
+    ap.add_argument("--sem-marcas", action="store_true", help="não gera as imagens sNNN_marcas.jpg (só rascunho rápido)")
+    ap.add_argument("--sem-offline", action="store_true", help="pula o teste com a internet bloqueada (só rascunho rápido; o --final testa)")
     a = ap.parse_args()
     from playwright.sync_api import sync_playwright
 
@@ -170,11 +265,21 @@ def main():
         out = out / "lote"  # lote parcial não substitui a verificação completa que a trava lê
     (out / "slides").mkdir(parents=True, exist_ok=True)
 
-    resultado = {"arquivo": build["arquivo"], "hash": build["hash"], "quando": time.strftime("%Y-%m-%d %H:%M"), "limites": lim, "slides": []}
+    # --- verificação incremental: o que precisa ser medido de novo ---
+    cache = carregar_cache(proj) if a.incremental and not sel else {}
+    cache_slides, hashes_slide, alterados, remedidos, reaproveitados = selecionar_remedidos(
+        deck, proj, lim, cache, bool(a.incremental and not sel))
+
+    resultado = {"arquivo": build["arquivo"], "hash": build["hash"], "quando": time.strftime("%Y-%m-%d %H:%M"), "limites": lim, "slides": [],
+                 "incremental": bool(a.incremental and not sel), "remedidos": sorted(remedidos), "reaproveitados": reaproveitados}
     console = []
     rede = []
     with sync_playwright() as p:
-        b = p.chromium.launch()
+        try:
+            b = p.chromium.launch()
+        except Exception as e:  # noqa: BLE001
+            print(f"ERRO Chromium do Playwright não abriu ({str(e).splitlines()[0][:160]}). Instale com: python3 -m playwright install chromium")
+            return 1
         ctx = b.new_context(viewport={"width": 1920, "height": 1080}, reduced_motion="reduce", device_scale_factor=1)
         pg = ctx.new_page()
         pg.on("console", lambda m: console.append(f"{m.type}: {m.text}") if m.type in ("error", "warning") else None)
@@ -188,6 +293,12 @@ def main():
         for k, inf in enumerate(info):
             n = k + 1
             if sel and n not in sel:
+                continue
+            if a.incremental and not sel and n not in remedidos:
+                # slide intacto: reaproveita a medição e a captura da rodada anterior (hash confere)
+                s = dict(cache_slides[str(n)]["resultado"])
+                resultado["slides"].append(s)
+                hashes.append(cache_slides[str(n)]["dhash"])
                 continue
             pg.evaluate(f"window.SK.ir({k})")
             pg.wait_for_timeout(120)
@@ -203,7 +314,8 @@ def main():
             faixas = pg.evaluate("""(r) => Array.from(r.querySelectorAll('figure[data-pessoa]')).map((f) => { const b = f.getBoundingClientRect();
                 return { k: f.dataset.pessoa, w: Math.round(b.width), h: Math.round(b.height) }; }).filter((b) => b.w > 40 && b.h > 10 && (b.w / b.h > 3 || b.h / b.w > 4))""", raiz)
             en = pg.evaluate(medir.JS_ENFEITES, raiz)
-            medir.sobrepor(str(png), str(out / "slides" / f"s{n:03d}_marcas.jpg"), oc, ft["problemas_fonte"] + [{**c, "papel": "contraste"} for c in ct] + en["reprova"] + en["final"])
+            if not a.sem_marcas:
+                medir.sobrepor(str(png), str(out / "slides" / f"s{n:03d}_marcas.jpg"), oc, ft["problemas_fonte"] + [{**c, "papel": "contraste"} for c in ct] + en["reprova"] + en["final"])
             oc.pop("grade_vazia", None)
             tem_visual = inf["imagens"] > 0 or inf["grafico"] or inf["diagrama"]
             h = dhash(str(png))
@@ -226,28 +338,42 @@ def main():
             resultado["slides"].append(s)
         b.close()
 
-    # teste com a internet bloqueada
-    offline = {"ok": True, "detalhe": []}
-    with sync_playwright() as p:
-        b = p.chromium.launch()
-        ctx = b.new_context(viewport={"width": 1920, "height": 1080}, offline=True)
-        pg = ctx.new_page()
-        bloq = []
-        pg.route("**/*", lambda r: (bloq.append(r.request.url), r.abort()) if r.request.url.startswith("http") else r.continue_())
-        pg.goto(html.as_uri() + "?final")
-        try:
-            pg.wait_for_function("window.SK && window.SK.pronto === true", timeout=30000)
-            fam = pg.evaluate("Array.from(document.fonts).filter(f=>f.status==='loaded').map(f=>f.family)")
-            if not fam:
+    # "quase iguais" é comparação entre vizinhos: recalcular da sequência de dhash (medidos ou do cache)
+    for i, s in enumerate(resultado["slides"]):
+        s["quase_igual_ao_anterior"] = bool(i) and ham(hashes[i], hashes[i - 1]) <= 10
+
+    # teste com a internet bloqueada (segundo lançamento do Chromium; cacheado por hash do build)
+    offline_cache = (cache.get("offline") or {})
+    if a.sem_offline:
+        offline = {"ok": True, "testado": False, "detalhe": ["não testado (modo rápido; o --final testa)"]}
+    elif offline_cache.get("build_hash") == build["hash"] and isinstance(offline_cache.get("resultado"), dict):
+        offline = offline_cache["resultado"]
+    else:
+        offline = {"ok": True, "detalhe": []}
+        with sync_playwright() as p:
+            try:
+                b = p.chromium.launch()
+            except Exception as e:  # noqa: BLE001
+                print(f"ERRO Chromium do Playwright não abriu ({str(e).splitlines()[0][:160]}). Instale com: python3 -m playwright install chromium")
+                return 1
+            ctx = b.new_context(viewport={"width": 1920, "height": 1080}, offline=True)
+            pg = ctx.new_page()
+            bloq = []
+            pg.route("**/*", lambda r: (bloq.append(r.request.url), r.abort()) if r.request.url.startswith("http") else r.continue_())
+            pg.goto(html.as_uri() + "?final")
+            try:
+                pg.wait_for_function("window.SK && window.SK.pronto === true", timeout=30000)
+                fam = pg.evaluate("Array.from(document.fonts).filter(f=>f.status==='loaded').map(f=>f.family)")
+                if not fam:
+                    offline["ok"] = False
+                    offline["detalhe"].append("nenhuma fonte embutida carregou")
+            except Exception as e:  # noqa: BLE001
                 offline["ok"] = False
-                offline["detalhe"].append("nenhuma fonte embutida carregou")
-        except Exception as e:  # noqa: BLE001
-            offline["ok"] = False
-            offline["detalhe"].append(f"não abriu sem rede: {e}")
-        if bloq:
-            offline["ok"] = False
-            offline["detalhe"].append(f"pedidos à rede: {bloq[:5]}")
-        b.close()
+                offline["detalhe"].append(f"não abriu sem rede: {e}")
+            if bloq:
+                offline["ok"] = False
+                offline["detalhe"].append(f"pedidos à rede: {bloq[:5]}")
+            b.close()
 
     ss = resultado["slides"]
     pr = [s for s in ss if not s["apendice"]]  # apêndice fica fora da variação e da contagem de imagens
@@ -266,18 +392,29 @@ def main():
     d["imagens_ok"] = com_img >= max(1, round(0.5 * len(pr)))
     d["avisos"] = avisos_deck(pr, deck)
     d["tecnico_ok"] = offline["ok"] and not [c for c in console if c.startswith(("error", "pageerror"))]
+    d["offline_testado"] = bool(offline.get("testado", True))
     if sel:
         resultado["parcial"] = True
         resultado["automatico_ok"] = all(s["automatico_ok"] for s in ss) and d["tecnico_ok"]
     else:
         resultado["automatico_ok"] = all(s["automatico_ok"] for s in ss) and d["variacao_ok"] and d["tecnico_ok"]
-    (out / "relatorio.json").write_text(json.dumps(resultado, ensure_ascii=False, indent=1), encoding="utf8")
+    # cache da rodada (só na verificação completa): resultado integral por slide + offline
+    if not sel:
+        novo_cache = {"versao": CACHE_VERSAO,
+                      "slides": {str(s["slide"]): {"hash": hashes_slide[s["slide"]], "dhash": hashes[i],
+                                                    "resultado": s} for i, s in enumerate(ss)},
+                      "offline": {"build_hash": build["hash"], "resultado": offline}}
+        salvar_cache(proj, novo_cache)
+    # relatorio.json compacto: detalhe completo só nos slides com falha; os OK entram resumidos
+    relatorio_compacto = dict(resultado)
+    relatorio_compacto["slides"] = [resumir_slide(s) for s in ss]
+    (out / "relatorio.json").write_text(json.dumps(relatorio_compacto, ensure_ascii=False, indent=1), encoding="utf8")
 
     rot = []
     for s in ss:
         falhas = [n for n, ok in (("fonte", s["fontes_ok"]), ("tela", s["tela_ocupada"]), ("encaixe", s["encaixe_ok"]), ("contraste", s["contraste_ok"]), ("enfeite", s["enfeites_ok"]), ("inacabado", s["estado_final_ok"]), ("retrato", s["retrato_ok"])) if not ok]
         rot.append((not falhas, f"{s['slide']:>3} {s['layout']}  corpo {s['corpo_px']}px  vazio {int(s['fracao_vazia'] * 100)}%" + (("  FALHA " + ",".join(falhas)) if falhas else "")))
-    fs = folhas([out / "slides" / f"s{s['slide']:03d}.png" for s in ss], rot, out / "folhas")
+    fs = [] if a.sem_folhas else folhas([out / "slides" / f"s{s['slide']:03d}.png" for s in ss], rot, out / "folhas")
 
     linhas = [f"# Verificação automática · {build['arquivo']} · {resultado['quando']}", "",
               (f"Lote {a.slides}: {'PASSOU' if resultado['automatico_ok'] else 'FALHOU'} nos slides do lote. Verificação parcial, que não vale para a trava. "
@@ -301,10 +438,10 @@ def main():
     linhas += ["", f"Slides com imagem real: {com_img} de {len(pr)}" + (f" (fora {d['apendice']} de apêndice)" if d["apendice"] else "") + f". Layouts distintos: {d['layouts_distintos']}.",
                f"Três layouts iguais seguidos: {repet or 'nenhum'}. Vizinhos quase idênticos: {d['quase_iguais'] or 'nenhum'}. Layouts distintos: {d['layouts_distintos']} (mínimo {d['minimo_layouts']}).",
                f"Sem internet: {'ok' if offline['ok'] else 'FALHA ' + '; '.join(offline['detalhe'])}. Erros de console: {len([c for c in console if c.startswith(('error', 'pageerror'))])}.",
-               "", "Folhas de contato: " + ", ".join(str(f.relative_to(proj)) for f in fs)]
+               "", "Folhas de contato: " + (", ".join(str(f.relative_to(proj)) for f in fs) if fs else "(não geradas no modo rápido; o --final gera)") ]
     (out / "relatorio.md").write_text("\n".join(linhas), encoding="utf8")
     if a.curto:
-        print(f"{'PASSOU' if resultado['automatico_ok'] else 'FALHOU'} ({len(ss)} slides). Detalhes em verificacao/relatorio.md")
+        print(f"{'PASSOU' if resultado['automatico_ok'] else 'FALHOU'} ({len(ss)} slides, {len(remedidos)} remedido(s), {len(reaproveitados)} reaproveitado(s) do cache). Detalhes em verificacao/relatorio.md")
     else:
         print("\n".join(linhas))
     return 0 if resultado["automatico_ok"] else 1

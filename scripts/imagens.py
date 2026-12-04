@@ -10,8 +10,8 @@ Acervos suportados (todos abertos, sem chave de API):
   openverse Openverse (índice de imagens abertas de Flickr, museus e Commons). A busca só lista CC0, PDM, CC BY e CC BY-SA.
 
 Uso:
-  python3 scripts/imagens.py buscar loc "independence hall" [--n 12]
-  python3 scripts/imagens.py buscar met "engraving constitution" [--n 12]
+  python3 scripts/imagens.py buscar loc "independence hall" [--n 6]
+  python3 scripts/imagens.py buscar met "engraving constitution" [--n 6]
   python3 scripts/imagens.py baixar loc https://www.loc.gov/item/2024692639/ --saida PROJETO/assets/brutas
   python3 scripts/imagens.py baixar loc 09021562 --pagina 11 --saida PROJETO/assets/brutas   (página de um livro)
   python3 scripts/imagens.py baixar met 712017 --saida PROJETO/assets/brutas
@@ -236,7 +236,7 @@ def nome_seguro(s):
     return re.sub(r"[^\w.-]+", "_", s)[:80]
 
 
-def baixar_loc(ref, saida: Path, pagina=None, volume=1):
+def baixar_loc(ref, saida: Path, pagina=None, volume=1, tela_cheia=False):
     url = ref if ref.startswith("http") else f"https://www.loc.gov/item/{ref}/"
     d = get_json(url.rstrip("/") + "/?fo=json")
     if pagina:  # livros e álbuns: uma página específica, em resolução real pelo serviço IIIF
@@ -279,8 +279,10 @@ def baixar_loc(ref, saida: Path, pagina=None, volume=1):
     if not melhor and not tiff:
         raise SystemExit("ERRO nenhuma imagem no registro do item")
     dst = saida / f"loc_{nome_seguro(url.rstrip('/').split('/')[-1])}.jpg"
-    if (not melhor or (melhor.get("width") or 0) < 1800) and tiff and (tiff.get("size") or 0) < 150e6:
-        # o JPEG de serviço é pequeno; baixa a matriz TIFF e converte (resolução real, sem ampliar)
+    if (not melhor or (melhor.get("width") or 0) < 1800) and tiff and (tiff.get("size") or 0) < 150e6 and tela_cheia:
+        # o JPEG de serviço é pequeno e a imagem vai para tela cheia: baixa a matriz TIFF e converte
+        # (resolução real, sem ampliar). Sem --tela-cheia, o JPEG de serviço basta para painel e coluna,
+        # e o TIFF (até 150 MB) não é baixado: economiza minutos por imagem.
         import io
         from PIL import Image
         Image.MAX_IMAGE_PIXELS = None
@@ -493,7 +495,7 @@ def main():
     b = sub.add_parser("buscar")
     b.add_argument("acervo", choices=["loc", "met", "nasa", "ia", "commons", "openverse"])
     b.add_argument("termos")
-    b.add_argument("--n", type=int, default=12)
+    b.add_argument("--n", type=int, default=6, help="candidatos listados (padrão 6; 6 a 10 fotos boas bastam por deck)")
     g = sub.add_parser("baixar")
     g.add_argument("acervo", choices=["loc", "met", "nasa", "ia", "commons", "openverse", "url", "local"])
     g.add_argument("ref")
@@ -506,6 +508,7 @@ def main():
     g.add_argument("--titulo", default="")
     g.add_argument("--pagina", type=int, help="loc: página de um livro ou álbum (1 = primeira)")
     g.add_argument("--volume", type=int, default=1, help="loc: volume do livro (padrão 1)")
+    g.add_argument("--tela-cheia", action="store_true", help="loc: baixa a matriz TIFF quando o JPEG de serviço tem menos de 1800 px (só para capa e imagem-total; sem ela, o JPEG basta)")
     t = sub.add_parser("tratar")
     t.add_argument("origem")
     t.add_argument("destino")
@@ -528,7 +531,7 @@ def main():
         s.mkdir(parents=True, exist_ok=True)
         OPCOES.update(aceitar_nc=a.aceitar_nc, licenca=a.licenca if a.acervo not in ("url", "local") else None)
         if a.acervo == "loc":
-            baixar_loc(a.ref, s, a.pagina, a.volume)
+            baixar_loc(a.ref, s, a.pagina, a.volume, a.tela_cheia)
         elif a.acervo == "met":
             baixar_met(a.ref, s)
         elif a.acervo == "nasa":

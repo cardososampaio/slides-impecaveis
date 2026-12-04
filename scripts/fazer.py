@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Um comando para o deck inteiro. Constrói, verifica, aprova e exporta, e imprime só o que exige ação.
 
-    python3 scripts/fazer.py PROJETO                  # modo automático (padrão)
+    python3 scripts/fazer.py PROJETO                  # modo final (padrão): portão completo
+    python3 scripts/fazer.py PROJETO --rapido         # rascunho rápido: sem avaliador e sem PPTX
     python3 scripts/fazer.py PROJETO --sem-avaliador  # nunca para para o avaliador visual
     python3 scripts/fazer.py PROJETO --sem-exportar   # para depois da aprovação (sem PDF e PPTX)
 
-Como decide.
+Como decide (modo final).
   1. Tema vazio ou "auto" vira a sugestão do contrato, gravada no deck.json. Sem amostra de temas.
   2. Constrói e verifica. Se algo bloqueia, imprime cada problema com a correção e conta uma rodada.
-     Avisos não contam e não pedem correção.
+     Avisos não contam e não pedem correção. A primeira verificação é completa; as rodadas de
+     correção usam verificação incremental (só os slides alterados e os vizinhos são remedidos).
   3. Depois de três rodadas com erro (a primeira e duas correções) ele para de tentar, exporta com a tarja
      RASCUNHO e lista o que ficou para a pessoa. Isso impede voltas sem fim.
   4. Com tudo certo, aprova. Se esta sessão passou no teste de visão (scripts/teste_visao.py) e ainda não
@@ -16,6 +18,15 @@ Como decide.
      defeitos e o deck mudou depois disso, a correção é aprovada pelo caminho automático, com a nota de
      que houve revisão visual. Sem visão, aprova direto, com a nota de que não houve revisão visual.
   5. Exporta PDF e PPTX.
+
+Modo --rapido: o mesmo portão de fontes, encaixe, contraste e ocupação, mas sem o segundo
+lançamento do Chromium (offline), sem folhas de contato, sem imagens marcadas, sem avaliador
+visual e sem PPTX. Entrega o HTML e um PDF com a tarja RASCUNHO e registra a aprovação como
+rascunho em revisao/parecer-rascunho.json (não é um parecer e não libera a versão final).
+Rode `fazer.py PROJETO` depois para o portão completo.
+
+Telemetria: toda execução grava dist/tempo.json com o tempo de cada etapa, os slides
+remedidos, as rodadas e o tempo total. É a medida para saber onde o tempo vai.
 
 Saídas (código de retorno): 0 pronto, 1 corrigir e rodar de novo, 4 corrigir os defeitos do avaliador,
 5 chamar o avaliador, 6 limite de rodadas (entregue o rascunho).
@@ -26,15 +37,20 @@ import argparse
 import json
 import subprocess
 import sys
+import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 MAX_RODADAS = 3
+TEMPO: dict = {"etapas": {}}
 
 
 def rodar(script, *args):
+    t0 = time.monotonic()
     r = subprocess.run([sys.executable, str(AQUI / script), *map(str, args)], capture_output=True, text=True, encoding="utf8", errors="replace")
+    TEMPO["etapas"][script] = round(TEMPO["etapas"].get(script, 0.0) + (time.monotonic() - t0), 2)
     return r.returncode, (r.stdout or "") + (r.stderr or "")
 
 
@@ -106,32 +122,59 @@ def problemas_da_verificacao(rel):
     return out
 
 
-def exportar(proj: Path, rascunho=False):
+def exportar(proj: Path, rascunho=False, so_pdf=False):
+    """Exporta e devolve (linhas para imprimir, tudo_ok). Falha de exportação não é silenciada:
+    quem chama decide o rc — um deck 'pronto' sem PDF/PPTX não existe."""
     linhas = []
+    tudo_ok = True
     extra = ["--rascunho"] if rascunho else []
-    for script in ("exportar_pdf.py", "exportar_pptx.py"):
+    scripts = ("exportar_pdf.py",) if so_pdf else ("exportar_pdf.py", "exportar_pptx.py")
+    for script in scripts:
         rc, out = rodar(script, proj, *extra)
         ok = [ln for ln in out.splitlines() if ln.startswith("OK ")]
-        linhas += ok if rc == 0 and ok else [f"{script} falhou: " + corte(out.strip().splitlines()[-1] if out.strip() else "?", 160)]
-    return linhas
+        if rc == 0 and ok:
+            linhas += ok
+        else:
+            tudo_ok = False
+            linhas.append(f"{script} falhou: " + corte(out.strip().splitlines()[-1] if out.strip() else "?", 160))
+    return linhas, tudo_ok
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("projeto")
+    ap.add_argument("--rapido", action="store_true", help="rascunho rápido: sem avaliador, sem PPTX, sem folhas/marcas/offline")
+    ap.add_argument("--final", action="store_true", help="portão completo (padrão; vence --rapido se os dois forem passados)")
     ap.add_argument("--sem-avaliador", action="store_true", help="aprova pelo caminho automático mesmo com visão")
     ap.add_argument("--sem-exportar", action="store_true")
     a = ap.parse_args()
+    rapido = bool(a.rapido and not a.final)
     proj = Path(a.projeto).resolve()
+    t0 = time.monotonic()
+    TEMPO.update({"modo": "rapido" if rapido else "final", "inicio": datetime.now(timezone.utc).isoformat(), "rodadas": 0})
+
+    def gravar_tempo(resultado):
+        TEMPO["resultado"] = resultado
+        TEMPO["total_s"] = round(time.monotonic() - t0, 2)
+        try:
+            (proj / "dist").mkdir(parents=True, exist_ok=True)
+            (proj / "dist" / "tempo.json").write_text(json.dumps(TEMPO, ensure_ascii=False, indent=1), encoding="utf8")
+        except OSError:
+            pass
+
+    def sair(rc, resultado):
+        gravar_tempo(resultado)
+        return rc
+
     dj = proj / "deck.json"
     if not dj.is_file():
         print(f"ERRO {dj} não existe. Crie com scripts/novo_projeto.py.")
-        return 1
+        return sair(1, "sem deck.json")
     try:
         deck = json.loads(dj.read_text(encoding="utf8"))
     except json.JSONDecodeError as e:
         print(f"ERRO deck.json não é JSON válido: linha {e.lineno}, coluna {e.colno}: {e.msg}")
-        return 1
+        return sair(1, "deck.json inválido")
 
     # 1. tema automático, gravado para não mudar entre rodadas
     if deck.get("tema") in (None, "", "auto"):
@@ -144,24 +187,29 @@ def main():
 
     def falhou(problemas, origem):
         st["falhas"] = st.get("falhas", 0) + 1
+        TEMPO["rodadas"] = st["falhas"]
         salvar_estado(proj, st)
         if st["falhas"] >= MAX_RODADAS:
             print(f"LIMITE DE RODADAS ({MAX_RODADAS}). Pare de corrigir. Problemas que ficaram:")
             for p in problemas[:12]:
                 print(" -", p)
             if origem == "verificacao":
-                for ln in exportar(proj, rascunho=True):
+                linhas_exp, _ok_exp = exportar(proj, rascunho=True)
+                for ln in linhas_exp:
                     print(ln)
                 print("Entregue o HTML e as exportações com a tarja RASCUNHO e diga à pessoa quais problemas ficaram.")
             else:
                 print("O deck não constrói. Diga à pessoa quais erros ficaram.")
-            return 6
-        print(f"CORRIJA (rodada {st['falhas']} de {MAX_RODADAS}). Mude só os slides citados, sem reler o deck inteiro:")
+            return sair(6, "limite de rodadas")
+        print(f"CORRIJA (rodada {st['falhas']} de {MAX_RODADAS}). Mude só os slides citados, sem reler o deck inteiro.")
+        print("Use scripts/deck.py para ver e editar um slide por vez, por exemplo:")
+        print("  python3 scripts/deck.py PROJETO slide 12")
+        print("  python3 scripts/deck.py PROJETO set 12 --campo titulo --valor \"Nova afirmação\"")
         for p in problemas[:15]:
             print(" -", p)
         if len(problemas) > 15:
             print(f" - e mais {len(problemas) - 15}.")
-        return 1
+        return sair(1, "corrigir")
 
     # 2. construir
     rc, out = rodar("construir.py", proj, "--curto")
@@ -169,23 +217,51 @@ def main():
         erros = [ln[6:].strip() for ln in out.splitlines() if ln.startswith("ERRO")]
         return falhou(erros or [corte(out, 300)], "construcao")
 
-    # 3. verificar
-    rc, out = rodar("verificar.py", proj, "--curto")
+    # 3. verificar (incremental nas rodadas de correção; completa na primeira vez)
+    args_ver = ["--curto"]
+    if (proj / "verificacao" / "cache.json").is_file():
+        args_ver.append("--incremental")
+    if rapido:
+        args_ver += ["--sem-folhas", "--sem-marcas", "--sem-offline"]
+    rc, out = rodar("verificar.py", proj, *args_ver)
     rp = proj / "verificacao" / "relatorio.json"
     if not rp.is_file():
         print("ERRO a verificação não rodou: " + corte(out, 300))
-        return 1
+        return sair(1, "verificação não rodou")
     rel = json.loads(rp.read_text(encoding="utf8"))
+    TEMPO["remedidos"] = rel.get("remedidos", [])
+    TEMPO["reaproveitados"] = rel.get("reaproveitados", [])
     if not rel.get("automatico_ok"):
         return falhou(problemas_da_verificacao(rel) or ["verificação reprovada. Veja verificacao/relatorio.md."], "verificacao")
     st["falhas"] = 0
+    TEMPO["rodadas"] = 0
     salvar_estado(proj, st)
-    n_av = sum(len(s.get("avisos") or []) for s in rel.get("slides", [])) + len((rel.get("deck") or {}).get("avisos") or [])
+    n_av = sum(s.get("n_avisos", len(s.get("avisos") or [])) for s in rel.get("slides", [])) + len((rel.get("deck") or {}).get("avisos") or [])
+    build = json.loads((proj / "dist" / "build.json").read_text(encoding="utf8"))
 
-    # 4. aprovação
+    # 4a. modo rápido: entrega o HTML e um PDF com tarja RASCUNHO; não é aprovação final
+    if rapido:
+        (proj / "revisao").mkdir(exist_ok=True)
+        (proj / "revisao" / "parecer-rascunho.json").write_text(json.dumps(
+            {"hash": build["hash"], "arquivo": build["arquivo"], "modo": "rapido",
+             "nota": "rascunho rápido: passou em fontes, encaixe, contraste e ocupação; sem teste offline, sem folhas, sem avaliador visual e sem PPTX. Rode fazer.py (final) para o portão completo.",
+             "aprovado": False}, ensure_ascii=False, indent=1), encoding="utf8")
+        linhas_exp, ok_exp = ([], True) if a.sem_exportar else exportar(proj, rascunho=True, so_pdf=True)
+        if not ok_exp:
+            for ln in linhas_exp:
+                print(ln)
+            print("ERRO a exportação do PDF de rascunho falhou; o HTML está em dist/.")
+            return sair(1, "exportação falhou")
+        print(f"PASSOU (rascunho rápido: {len(rel.get('slides', []))} slides, {n_av} aviso(s)). Sem revisão visual e sem PPTX.")
+        print(f"HTML: {proj / 'dist' / build['arquivo']}")
+        for ln in linhas_exp:
+            print(ln)
+        print("Para a versão final, rode: python3 scripts/fazer.py PROJETO")
+        return sair(0, "rascunho rápido")
+
+    # 4b. aprovação (modo final)
     import teste_visao
     import trava
-    build = json.loads((proj / "dist" / "build.json").read_text(encoding="utf8"))
     par = trava.parecer_atual(proj)
     tipo = (par.get("avaliador") or {}).get("tipo")
     mesma = par.get("hash") == build["hash"]
@@ -197,7 +273,7 @@ def main():
         print(f"O avaliador apontou {len(par['defeitos'])} defeito(s). Corrija e rode fazer.py de novo:")
         for d in par["defeitos"][:12]:
             print(f" - slide {d.get('slide')}: {str(d.get('defeito', '')).rstrip('.')}." + (f" Correção: {d['correcao']}" if d.get("correcao") else ""))
-        return 4
+        return sair(4, "defeitos do avaliador")
     elif tipo == "agente" and not mesma and par.get("defeitos"):
         nota = f"revisado por avaliador com visão. {len(par['defeitos'])} defeito(s) apontado(s) e corrigido(s) numa rodada"
         trava.registrar_automatico(proj, nota)
@@ -205,22 +281,27 @@ def main():
     elif not a.sem_avaliador and teste_visao.estado(proj) == "com_visao" and tipo not in ("agente", "automatico"):
         print("PASSOU nas verificações. Esta sessão tem visão. Chame o avaliador em contexto separado com agents/avaliador-humano.md "
               "(ele olha só as folhas em verificacao/folhas/) e depois rode fazer.py de novo.")
-        return 5
+        return sair(5, "chamar o avaliador")
     else:
         trava.registrar_automatico(proj)
         caminho = "aprovado pelas verificações automáticas, sem revisão visual"
     ok, motivos = trava.checar(proj)
     if not ok:
         print("TRAVADO: " + " ".join(motivos[:3]))
-        return 1
+        return sair(1, "travado")
 
     # 5. exportar
+    linhas_exp, ok_exp = ([], True) if a.sem_exportar else exportar(proj)
+    if not ok_exp:
+        for ln in linhas_exp:
+            print(ln)
+        print("ERRO a exportação falhou; o HTML está em dist/ e a trava está liberada.")
+        return sair(1, "exportação falhou")
     print(f"PASSOU ({len(rel.get('slides', []))} slides, {n_av} aviso(s) que não bloqueiam). {caminho[0].upper() + caminho[1:]}.")
     print(f"HTML: {proj / 'dist' / build['arquivo']}")
-    if not a.sem_exportar:
-        for ln in exportar(proj):
-            print(ln)
-    return 0
+    for ln in linhas_exp:
+        print(ln)
+    return sair(0, "pronto")
 
 
 if __name__ == "__main__":

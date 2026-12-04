@@ -2,6 +2,36 @@
 
 `deck.json` é o único arquivo que você edita. O HTML é gerado a partir dele por `scripts/construir.py`. Exemplo completo em `exemplos/federalismo/deck.json` e catálogo com todos os layouts em `exemplos/catalogo-layouts/deck.json`.
 
+## Escolher o layout
+
+Responda em uma frase o que a plateia precisa ver e escolha o layout cuja ideia corresponde a essa frase.
+
+| A ideia é | Layout | Visual |
+|---|---|---|
+| abertura | `capa` | imagem forte do tema |
+| início de bloco | `secao` | imagem ou arte, com mapa das seções |
+| uma imagem que fala por si, com 1 a 3 frases | `imagem-total` | imagem em tela cheia e painel sólido |
+| conceito com explicação | `dividido` (`lado` direita ou esquerda) | imagem, gráfico ou diagrama |
+| contexto com imagem larga | `faixa` | imagem panorâmica no topo (nunca retrato) |
+| um número que importa | `numero` | imagem, com fonte registrada |
+| de 3 a 6 números que se explicam juntos | `numeros` | contagem, torres opcionais |
+| frase de um autor | `citacao` | retrato ou obra do autor |
+| duas coisas lado a lado | `comparacao` | uma imagem por coluna |
+| datas em sequência | `linha-do-tempo` (`orientacao: "vertical"` para datas com valor) | imagem em faixa (nunca retrato) |
+| etapas em ordem | `processo` | faixa de imagem ou arte, no máximo 5 passos de títulos curtos |
+| várias imagens do mesmo assunto | `galeria` | 2 a 4 imagens |
+| 3 ou 4 itens paralelos | `cartoes` | imagem ou arte em cada cartão |
+| comparação de valores reais | `grafico` | barras, barras-h, linha, proporção, pontos, halteres, empilhadas, dispersão |
+| afirmação que um gráfico sustenta | `evidencia` | gráfico grande com anotações |
+| cruzamento de categorias | `tabela` | até 4 colunas e 5 linhas curtas |
+| pergunta à plateia | `pergunta` | imagem vertical |
+| tese forte | `afirmacao` | imagem em tela cheia |
+| lista que precisa de largura | `lista` | tira vertical de imagem |
+| relação entre partes | `diagrama` | cadeia, ciclo, centro, camadas, balança, funil, iceberg, matriz, venn |
+| síntese final | `fechamento` | imagem de retorno à capa |
+| referências | `referencias` | arte do tema |
+| algo que nenhum layout resolve | `livre` | HTML seu, medido como qualquer outro |
+
 ## Campos do deck
 
 ```json

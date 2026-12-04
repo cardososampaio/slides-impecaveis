@@ -1,6 +1,8 @@
-# slides-impecaveis
+# slides-impecaveis — v2.0.0 (otimizada)
 
 Skill para agentes de IA que cria apresentações em HTML de um arquivo só, animadas e offline, e as converte para PDF e PPTX com texto editável. Ela foi feita para que o resultado seja bom independentemente do modelo que a usa. As regras mais importantes estão no motor e nos scripts, não só nas instruções.
+
+**v2.0.0 — o que mudou:** mesmos portões de qualidade da v1 (fontes, ocupação, contraste, imagens reais, avaliador visual no final), com menos gasto de tokens e menos tempo. Verificação incremental com cache por slide, CLI de slide único (`deck.py`), modo rascunho rápido (`fazer.py --rapido`), pré-voo estático em `construir.py`, relatório compacto e telemetria de tempo em `dist/tempo.json`. Detalhe arquivo por arquivo em `CHANGELOG.md`; como testar, com tempos medidos, em `TESTE.md`.
 
 ## O que ela garante
 
@@ -34,6 +36,14 @@ python3 scripts/fazer.py aula
 ```
 
 Avulsos. `construir.py`, `verificar.py`, `amostra_temas.py`, `revisao.py`, `trava.py`, `exportar_pdf.py`, `exportar_pptx.py --conferir`.
+
+**Modo rápido (rascunho).** `python3 scripts/fazer.py aula --rapido` pula o avaliador visual e o PPTX, verifica fontes, encaixe, contraste e ocupação, e entrega HTML + PDF com tarja RASCUNHO. Não é aprovação final: rode `fazer.py` sem `--rapido` para o portão completo.
+
+**Corrigir um slide sem ler o deck inteiro.** `python3 scripts/deck.py aula slide 12` mostra só o slide 12; `python3 scripts/deck.py aula set 12 --campo titulo --valor "Nova afirmação"` edita um campo; `python3 scripts/deck.py aula set 12 --arquivo parcial.json` aplica um JSON parcial. O `fazer.py` indica esse comando nas mensagens de correção.
+
+**Verificação incremental.** Nas rodadas de correção o `fazer.py` re-mede só os slides alterados e os vizinhos imediatos, reaproveitando as capturas dos demais (cache em `verificacao/cache.json`). A verificação completa só roda na primeira vez ou quando o cache invalida (tema, limites, imagens ou layout mudaram).
+
+**Tempo.** Cada rodada do `fazer.py` grava `dist/tempo.json` com o tempo por etapa (construir, verificar, exportar), slides re-medidos, rodadas e total. É a medida oficial — não estime de cabeça.
 
 Para converter um deck HTML feito em outro lugar, `python3 scripts/converter_html.py deck.html --saida convertido/`. Para o PPTX abrir com as fontes do tema, rode `python3 scripts/instalar_fontes.py` na máquina de quem apresenta.
 

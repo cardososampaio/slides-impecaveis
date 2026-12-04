@@ -1,6 +1,7 @@
 ---
 name: slides-impecaveis
-description: Cria apresentações impecáveis em HTML (arquivo único, offline, 16x9, animado) e as converte para PDF e PPTX, com fontes grandes em todo o slide, tela inteira ocupada, imagens reais e variação de layout, conferidas por verificações automáticas e, quando o modelo enxerga imagens, por um avaliador visual. Funciona sem intervenção humana. Use quando pedirem slides, apresentação, aula, palestra, deck, banca, keynote, "slides bonitos", ou conversão de deck HTML para PDF ou PowerPoint. Funciona no Cowork, no Claude Code e em qualquer agente que rode Python.
+version: 2.0.0
+description: Cria apresentações impecáveis em HTML (arquivo único, offline, 16x9, animado) e as converte para PDF e PPTX, com fontes grandes em todo o slide, tela inteira ocupada, imagens reais e variação de layout, conferidas por verificações automáticas e, quando o modelo enxerga imagens, por um avaliador visual. Funciona sem intervenção humana. Use quando pedirem slides, apresentação, aula, palestra, deck, banca, keynote, "slides bonitos", ou conversão de deck HTML para PDF ou PowerPoint. Funciona no Cowork, no Claude Code e em qualquer agente que rode Python. v2.0: verificação incremental com cache por slide, modo rascunho rápido (--rapido), CLI de um slide por vez (scripts/deck.py) e telemetria de tempo em dist/tempo.json.
 ---
 
 # slides-impecaveis
@@ -13,7 +14,7 @@ Ambição visual máxima e nada inventado. As regras abaixo fazem as duas coisas
 
 ## Regras inegociáveis
 
-1. **Fontes grandes.** No palco de 1920x1080, nada abaixo de 28 px, corpo a partir de 44 px, título a partir de 64 px. O motor ajusta sem descer do piso. Se não couber, corte texto ou divida o slide.
+1. **Fontes grandes.** No palco de 1920x1080, nada abaixo de 28 px, corpo a partir de 44 px, título a partir de 64 px. Tabela canônica dos pisos em `references/07-legibilidade-e-ocupacao.md`. O motor ajusta sem descer do piso. Se não couber, corte texto ou divida o slide.
 2. **Tela ocupada.** No máximo 33% de área vazia e nenhum vazio contínuo acima de 16%, medidos na captura.
 3. **Só informação real.** Número e afirmação de terceiros com `fonte` no slide. Imagem com origem, licença e crédito no `.webp.json`. Nada de dado, citação, autor, lei, data ou imagem inventados.
 4. **Imagem pertinente ou nenhuma.** Foto só quando o slide fala de algo concreto (lugar, pessoa, documento, objeto, época). Ideia abstrata (número, risco, custo, método) vira `numero`, gráfico, diagrama ou a arte do tema. A mesma obra aparece em no máximo dois slides.
@@ -31,7 +32,7 @@ Ambição visual máxima e nada inventado. As regras abaixo fazem as duas coisas
 2. **Teste de visão, uma vez.** `python3 scripts/teste_visao.py PROJETO`. Abra a imagem e responda com `--resposta "N PALAVRA"`. Se você não consegue ver imagens, rode `--sem-visao` e não adivinhe. O resultado decide se as imagens serão escolhidas olhando ou pelos metadados e se haverá avaliador visual.
 3. **Roteiro no deck.** Leia a fonte uma vez. Escreva no `deck.json` o contrato (perfil, público, sala, duração, objetivo, mundo) e todos os slides, cada um com layout escolhido pela tabela abaixo. Deixe `"tema": "auto"`, salvo pedido da pessoa. O tema sai do contrato, sem amostra.
 4. **Imagens.** `python3 scripts/imagens.py buscar loc "objeto concreto"` (também `met`, `nasa`, `ia`, `commons`, `openverse`), depois `baixar` e `tratar --proporcao 16:9`. Com visão, gere a folha com `olhar` e escolha olhando. Sem visão, escolha pelo título e pela descrição do acervo, prefira de 6 a 10 fotos boas a 20 duvidosas, e escreva um `alt` que diga quem ou o que aparece. Retrato de pessoa nunca vai para faixa estreita.
-5. **Um comando.** `python3 scripts/fazer.py PROJETO`. Ele constrói, verifica, aprova e exporta, e imprime só o que exige ação.
+5. **Um comando.** `python3 scripts/fazer.py PROJETO`. Ele constrói, verifica, aprova e exporta, e imprime só o que exige ação. Para ver o deck rápido antes do portão completo, `python3 scripts/fazer.py PROJETO --rapido`: entrega o HTML e um PDF com tarja RASCUNHO, sem avaliador visual e sem PPTX. O `--rapido` não é aprovação final; rode `fazer.py PROJETO` depois.
 
 | Saída do fazer.py | O que fazer |
 |---|---|
@@ -46,10 +47,12 @@ O `fazer.py` permite três rodadas com erro (a primeira e duas correções). Avi
 ### Para gastar menos
 
 - Não leia as referências de antemão. Abra uma só quando um erro apontar para ela.
-- Não releia nem imprima o `deck.json` inteiro. Edite o slide citado.
+- Não releia nem imprima o `deck.json` inteiro. Para corrigir, use `scripts/deck.py`: `deck.py PROJETO slide 12` mostra só o slide 12, `deck.py PROJETO set 12 --campo titulo --valor "..."` edita só um campo. O `fazer.py` já diz qual slide corrigir.
+- Nunca abra `verificacao/relatorio.json`, `verificacao/relatorio.md`, os scripts Python nem as capturas `verificacao/slides/sNNN.png` para depurar. A saída curta do `fazer.py` é a única fonte de correções. Se um script falhar, ele imprime o arquivo e o motivo; não leia o script inteiro.
+- Não abra slide por slide. Olhe só as folhas de contato em `verificacao/folhas/`, e só quando um aviso ou um defeito apontar para um slide.
 - Não escreva scripts auxiliares, não rode verificação por lote e não gere painel. O `fazer.py` já faz o necessário.
 - Não use `amostra_temas.py`, `revisao.py` nem o diretor de arte no modo automático. Eles servem ao modo acompanhado.
-- Relato final em poucas linhas.
+- Relato final em poucas linhas. O tempo de cada etapa fica em `dist/tempo.json`.
 
 ## Modo acompanhado (quando a pessoa quer decidir)
 
@@ -57,35 +60,7 @@ Mesmos scripts, com pausas. A pessoa aprova o contrato e o roteiro, escolhe o te
 
 ## Escolher o layout de cada slide
 
-Responda em uma frase o que a plateia precisa ver e escolha.
-
-| A ideia é | Layout | Visual |
-|---|---|---|
-| abertura | `capa` | imagem forte do tema |
-| início de bloco | `secao` | imagem ou arte, com mapa das seções |
-| uma imagem que fala por si, com 1 a 3 frases | `imagem-total` | imagem em tela cheia e painel sólido |
-| conceito com explicação | `dividido` (`lado` direita ou esquerda) | imagem, gráfico ou diagrama |
-| contexto com imagem larga | `faixa` | imagem panorâmica no topo (nunca retrato) |
-| um número que importa | `numero` | imagem, com fonte registrada |
-| de 3 a 6 números que se explicam juntos | `numeros` | contagem, torres opcionais |
-| frase de um autor | `citacao` | retrato ou obra do autor |
-| duas coisas lado a lado | `comparacao` | uma imagem por coluna |
-| datas em sequência | `linha-do-tempo` (`orientacao: "vertical"` para datas com valor) | imagem em faixa (nunca retrato) |
-| etapas em ordem | `processo` | faixa de imagem ou arte, no máximo 5 passos de títulos curtos |
-| várias imagens do mesmo assunto | `galeria` | 2 a 4 imagens |
-| 3 ou 4 itens paralelos | `cartoes` | imagem ou arte em cada cartão |
-| comparação de valores reais | `grafico` | barras, barras-h, linha, proporção, pontos, halteres, empilhadas, dispersão |
-| afirmação que um gráfico sustenta | `evidencia` | gráfico grande com anotações |
-| cruzamento de categorias | `tabela` | até 4 colunas e 5 linhas curtas |
-| pergunta à plateia | `pergunta` | imagem vertical |
-| tese forte | `afirmacao` | imagem em tela cheia |
-| lista que precisa de largura | `lista` | tira vertical de imagem |
-| relação entre partes | `diagrama` | cadeia, ciclo, centro, camadas, balança, funil, iceberg, matriz, venn |
-| síntese final | `fechamento` | imagem de retorno à capa |
-| referências | `referencias` | arte do tema |
-| algo que nenhum layout resolve | `livre` | HTML seu, medido como qualquer outro |
-
-Campos de cada layout em `references/04-layouts.md`. Exemplo completo em `exemplos/federalismo/deck.json`. Todos os layouts em `exemplos/catalogo-layouts/`. Campo com nome errado é recusado com a sugestão do nome certo.
+Responda em uma frase o que a plateia precisa ver e escolha o layout cuja ideia corresponde a essa frase — a tabela completa está em `references/04-layouts.md`, junto com os campos de cada layout. Exemplo completo em `exemplos/federalismo/deck.json`. Todos os layouts em `exemplos/catalogo-layouts/`. Campo com nome errado é recusado com a sugestão do nome certo.
 
 ## Temas, paletas e estilo do texto
 
@@ -97,8 +72,8 @@ Movimento. `"etapas": true` monta gráfico e diagrama peça a peça e `"intensid
 
 | Onde | O quê |
 |---|---|
-| `construir.py` | campos com nome errado, contrato, imagens sem crédito, mesma obra em mais de dois slides, texto dentro de imagem (OCR com Tesseract, se instalado, ou reconhecimento de telas e figuras), retratos, estilo do texto, limites de cada layout, variação |
-| `verificar.py` | fontes, vazio, contraste, texto sobreposto ou encostado, retrato em faixa, estado final, enfeites, internet |
+| `construir.py` | campos com nome errado, contrato, imagens sem crédito, mesma obra em mais de dois slides, texto dentro de imagem (OCR com Tesseract, se instalado, ou reconhecimento de telas e figuras), retratos, estilo do texto, limites de cada layout, variação, pré-voo de cabimento (aviso, não bloqueia) |
+| `verificar.py` | fontes, vazio, contraste, texto sobreposto ou encostado, retrato em faixa, estado final, enfeites, internet; incremental com cache por slide (`--incremental`, `verificacao/cache.json`) |
 | motor | tamanho das fontes, última palavra presa à anterior, foco de retrato no rosto, setas dos diagramas |
 | `trava.py` | só libera a versão verificada, com aprovação automática, de avaliador com visão ou da pessoa |
 
@@ -112,10 +87,13 @@ python3 scripts/imagens.py buscar loc "termo"
 python3 scripts/imagens.py baixar loc ID --saida PROJETO/assets/brutas
 python3 scripts/imagens.py tratar BRUTA.jpg PROJETO/assets/nome.webp --proporcao 16:9
 python3 scripts/fazer.py PROJETO
+python3 scripts/fazer.py PROJETO --rapido
+python3 scripts/deck.py PROJETO slide 12
+python3 scripts/deck.py PROJETO set 12 --campo titulo --valor "Nova afirmação"
 python3 scripts/empacotar.py
 ```
 
-Avulsos, para o modo acompanhado ou para depurar. `construir.py`, `verificar.py`, `amostra_temas.py`, `revisao.py`, `trava.py`, `exportar_pdf.py`, `exportar_pptx.py --dados-nativos --max-mb 20`, `extrair_estilo.py`, `instalar_fontes.py`, `auditar_html.py` e `converter_html.py` (deck HTML feito fora da skill, sem texto editável e sem trava). No Windows, troque `python3` por `py`.
+Avulsos, para o modo acompanhado ou para depurar. `construir.py`, `verificar.py [--incremental]`, `deck.py`, `amostra_temas.py`, `revisao.py`, `trava.py`, `exportar_pdf.py`, `exportar_pptx.py --dados-nativos --max-mb 20`, `extrair_estilo.py`, `instalar_fontes.py`, `auditar_html.py` e `converter_html.py` (deck HTML feito fora da skill, sem texto editável e sem trava). No Windows, troque `python3` por `py`.
 
 ## Agentes auxiliares
 
