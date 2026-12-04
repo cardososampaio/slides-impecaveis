@@ -53,7 +53,7 @@ python3 -m playwright install chromium
 python3 scripts/verificar_ambiente.py
 ```
 
-Requisitos: Python 3.10 ou superior e o Chromium do Playwright (usado para renderizar e medir os slides). No Windows, use `py` no lugar de `python`. O LibreOffice é opcional; sem ele, a conferência visual fica registrada como não verificada.
+Requisitos: Python 3.9 ou superior e o Chromium do Playwright (usado para renderizar e medir os slides). No Windows, use `py` no lugar de `python`. O LibreOffice é opcional; sem ele, a conferência visual fica registrada como não verificada.
 
 Depois coloque a pasta onde o seu agente procura skills. Para distribuir, `python3 scripts/empacotar.py` gera um ZIP sem projetos, capturas e exportações e avisa se passar de 50 MB.
 
