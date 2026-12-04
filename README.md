@@ -1,57 +1,165 @@
-# slides-impecaveis — v2.0.0 (otimizada)
+# slides-impecaveis
 
-Skill para agentes de IA que cria apresentações em HTML de um arquivo só, animadas e offline, e as converte para PDF e PPTX com texto editável. Ela foi feita para que o resultado seja bom independentemente do modelo que a usa. As regras mais importantes estão no motor e nos scripts, não só nas instruções.
+> [!TIP]
+> ## Não entende nada de programação? [Comece pelo tutorial](#tutorial-para-iniciantes).
+> É um passo a passo para instalar a skill e pedir seus primeiros slides, sem abrir o terminal.
 
-**v2.0.0 — o que mudou:** mesmos portões de qualidade da v1 (fontes, ocupação, contraste, imagens reais, avaliador visual no final), com menos gasto de tokens e menos tempo. Verificação incremental com cache por slide, CLI de slide único (`deck.py`), modo rascunho rápido (`fazer.py --rapido`), pré-voo estático em `construir.py`, relatório compacto e telemetria de tempo em `dist/tempo.json`. Detalhe arquivo por arquivo em `CHANGELOG.md`; como testar, com tempos medidos, em `TESTE.md`.
+> [!WARNING]
+> **Apresentação pronta não é sinônimo de apresentação conferida.** Confira nomes, datas, números, imagens e créditos antes de usar. Em órgãos públicos ou empresas, verifique antes as regras de uso de inteligência artificial e o que pode ser compartilhado. Nenhum resultado dispensa a conferência de uma pessoa.
 
-## O que ela garante
+Você entrega um texto, um artigo ou só uma ideia. O agente de IA, usando esta skill, monta uma apresentação em um arquivo HTML que abre no navegador mesmo sem internet e entrega também um PDF para enviar ou imprimir e um PPTX para editar no PowerPoint.
 
-- **Fontes grandes em todo o slide.** Nada abaixo de 28 px, corpo a partir de 44 px e título a partir de 64 px num palco de 1920x1080 (14, 22 e 32 pt no PowerPoint). Medido em cada slide, no render real.
-- **Tela inteira ocupada.** No máximo 33% de área vazia e nenhum vazio contínuo acima de 16%, medidos na captura.
-- **Imagens reais.** Busca em acervos abertos (Library of Congress, Metropolitan Museum, NASA, Internet Archive, Wikimedia Commons), com origem, licença e crédito registrados.
-- **Variação.** Vinte layouts e um modo livre, nunca três iguais seguidos.
-- **Funciona sozinha.** Um comando (`fazer.py`) constrói, verifica, aprova e exporta, com no máximo três rodadas de correção. Verificações automáticas cobrem o que um modelo sem visão não percebe (texto dentro de imagem, a mesma obra repetida, títulos encostados, retrato cortado, campo com nome errado).
-- **Avaliador visual só quando há olhos.** Um teste de visão sorteado decide se o modelo enxerga. Se enxerga, um avaliador em contexto separado olha as folhas de contato e lista defeitos. Se não, a etapa é pulada e o registro diz que não houve revisão visual. A pessoa pode sempre avaliar pelo painel.
+A skill existe para que o resultado não dependa de o modelo estar "com vontade": as regras de letra grande, imagem com crédito e conferência automática ficam em scripts e no motor do deck, não só nas instruções. Ela funciona em agentes que leem skills e conseguem rodar Python, como Claude Code, Cowork, Codex, OpenCode e Gemini CLI (detalhes em `references/11-portabilidade.md`).
 
-## Instalar
+## O que você ganha
 
-```
+| Cuidado | Como aparece na prática |
+|---|---|
+| **Letra legível de longe** | Nada abaixo de 28 px; corpo a partir de 44 px e título a partir de 64 px numa tela de 1920×1080. Isso é medido no slide renderizado, não "de olho". |
+| **Slide aproveitado** | No máximo 33% de área vazia e nenhum espaço em branco contínuo acima de 16%. |
+| **Imagem de verdade** | Fotos vêm de acervos abertos (Library of Congress, Metropolitan Museum, NASA, Internet Archive, Wikimedia Commons), com origem, licença e crédito registrados. Nada de imagem inventada. |
+| **Dado com fonte** | Número e afirmação de terceiros aparecem com fonte no slide. |
+| **Variedade** | Vinte layouts e um modo livre, sem repetir o mesmo layout três vezes seguidas. |
+| **Conferência antes de entregar** | Checa fonte, encaixe, contraste e ocupação; pega texto dentro de imagem, obra repetida, título encostado e retrato cortado. |
+| **Revisão visual quando há olhos** | Se o modelo enxerga imagens, um avaliador em contexto separado olha as folhas de contato. Se não enxerga, o registro diz que não houve revisão visual — e você pode avaliar pelo painel. |
+| **Funciona sozinha** | Um comando constrói, confere, corrige (até três rodadas) e exporta. |
+
+## O que você recebe
+
+| Arquivo | Para que serve |
+|---|---|
+| `.html` | A apresentação animada. Abre no navegador, funciona offline e tem atalhos de apresentador. |
+| `.pdf` | Para enviar por e-mail, imprimir ou projetar em qualquer lugar. |
+| `.pptx` | Para editar no PowerPoint ou no LibreOffice. O texto continua editável. |
+
+## Como pedir
+
+| O que você diz | O que acontece |
+|---|---|
+| "Faça slides sobre federalismo para uma turma de graduação, 30 minutos" | O agente monta o deck, confere e entrega os três arquivos. |
+| "Transforme este texto em slides" (com os slides separados por `&&&`) | O conteúdo que você deu vira o deck. |
+| "Quero acompanhar as decisões" | O agente mostra o contrato, o tema e cada slide antes de montar. |
+| "É só um rascunho, pode ser rápido" | Entrega HTML e PDF com tarja de RASCUNHO; a conferência completa fica para depois. |
+
+Por padrão o agente segue o **modo automático** do `SKILL.md` e não fica perguntando. Se quiser decidir junto, diga isso no pedido.
+
+## Instalação para quem usa terminal
+
+Sem experiência com terminal? Vá ao [tutorial para iniciantes](#tutorial-para-iniciantes).
+
+```bash
 python3 -m pip install -r requirements.txt
 python3 -m playwright install chromium
 python3 scripts/verificar_ambiente.py
 ```
 
-Depois coloque a pasta onde o seu agente procura skills. Para distribuir, gere o pacote com `python3 scripts/empacotar.py`, que deixa de fora projetos, capturas e exportações e avisa se o zip passar de 50 MB. Detalhes para Claude Code, Cowork, Codex, Cursor, Gemini CLI e Windows em `references/11-portabilidade.md`.
+Requisitos: Python 3.10 ou superior e o Chromium do Playwright (usado para renderizar e medir os slides). No Windows, use `py` no lugar de `python`. O LibreOffice é opcional; sem ele, a conferência visual fica registrada como não verificada.
 
-## Usar
+Depois coloque a pasta onde o seu agente procura skills. Para distribuir, `python3 scripts/empacotar.py` gera um ZIP sem projetos, capturas e exportações e avisa se passar de 50 MB.
 
-Peça ao agente uma apresentação ("faça slides sobre federalismo para uma turma de graduação, 30 minutos") ou entregue um texto com os slides separados por `&&&`. Por padrão o agente segue o modo automático do `SKILL.md` e entrega HTML, PDF e PPTX sem pedir nada. Se quiser decidir junto (contrato, tema, cada slide), diga que quer acompanhar.
+## Primeiro deck (para quem já usa terminal)
 
-Comandos principais, se quiser rodar à mão.
-
-```
+```bash
 python3 scripts/novo_projeto.py aula --texto aula.docx
-python3 scripts/teste_visao.py aula
 python3 scripts/fazer.py aula
 ```
 
-Avulsos. `construir.py`, `verificar.py`, `amostra_temas.py`, `revisao.py`, `trava.py`, `exportar_pdf.py`, `exportar_pptx.py --conferir`.
+Para um rascunho rápido, `python3 scripts/fazer.py aula --rapido`: pula o avaliador visual e o PPTX, confere fontes, encaixe, contraste e ocupação e entrega HTML + PDF com tarja RASCUNHO. **Não é aprovação final** — rode `fazer.py` sem `--rapido` para fechar.
 
-**Modo rápido (rascunho).** `python3 scripts/fazer.py aula --rapido` pula o avaliador visual e o PPTX, verifica fontes, encaixe, contraste e ocupação, e entrega HTML + PDF com tarja RASCUNHO. Não é aprovação final: rode `fazer.py` sem `--rapido` para o portão completo.
+## Tutorial para iniciantes
 
-**Corrigir um slide sem ler o deck inteiro.** `python3 scripts/deck.py aula slide 12` mostra só o slide 12; `python3 scripts/deck.py aula set 12 --campo titulo --valor "Nova afirmação"` edita um campo; `python3 scripts/deck.py aula set 12 --arquivo parcial.json` aplica um JSON parcial. O `fazer.py` indica esse comando nas mensagens de correção.
+### Primeiro, o que é isso?
 
-**Verificação incremental.** Nas rodadas de correção o `fazer.py` re-mede só os slides alterados e os vizinhos imediatos, reaproveitando as capturas dos demais (cache em `verificacao/cache.json`). A verificação completa só roda na primeira vez ou quando o cache invalida (tema, limites, imagens ou layout mudaram).
+- **Agente de IA** é o programa ou site com que você conversa e que também executa tarefas: Claude, ChatGPT, Gemini, Antigravity, Copilot.
+- **Skill** (ou "habilidade") é uma pasta com instruções que ensina o agente a fazer um tipo de trabalho do jeito certo. Você instala uma vez e ele passa a usar quando o pedido combina.
+- **ZIP** é uma pasta compactada em um arquivo só. Normalmente você **não precisa abri-lo**.
+- **HTML** é o arquivo da apresentação: você abre com um duplo clique e navega com as setas, sem precisar de internet.
+- **PDF** é a versão para enviar e imprimir. **PPTX** é a versão que você edita no PowerPoint.
+- **Terminal** é a janela preta onde se digitam comandos. Você **não precisa dela** para os passos abaixo.
 
-**Tempo.** Cada rodada do `fazer.py` grava `dist/tempo.json` com o tempo por etapa (construir, verificar, exportar), slides re-medidos, rodadas e total. É a medida oficial — não estime de cabeça.
+### Passo 1: baixar
 
-Para converter um deck HTML feito em outro lugar, `python3 scripts/converter_html.py deck.html --saida convertido/`. Para o PPTX abrir com as fontes do tema, rode `python3 scripts/instalar_fontes.py` na máquina de quem apresenta.
+Na página do repositório, clique no botão verde **Code** e depois em **Download ZIP**. O arquivo vai para a pasta **Downloads**. Se você recebeu o ZIP `slides-impecaveis-v2.0.0.zip`, pode usar esse diretamente.
 
-## No navegador
+<details>
+<summary><b>Outro jeito: pelo botão do navegador, sem procurar o ZIP</b></summary>
 
-Setas ou clique navegam (a seta para trás desfaz a última etapa). Número e Enter saltam para o slide. F tela cheia. G visão geral. B tela preta. W tela branca. L ponteiro. I créditos das imagens e dados. N notas. P janela do apresentador, com o próximo slide, o tempo previsto e R para zerar o cronômetro. M medidor de fontes e vazios. ? ajuda.
+Você também pode copiar esta frase e colar na conversa com o agente:
 
-## Estrutura
+> Instale a skill slides-impecaveis a partir de https://github.com/cardososampaio/slides-impecaveis
+
+</details>
+
+### Passo 2: pedir para instalar
+
+Anexe o ZIP na conversa (botão de clipe ou **+**) e escreva:
+
+> Instale a skill que está neste arquivo ZIP. Depois me confirme se ela aparece na minha lista de skills.
+
+Se o agente **não** tiver botão de anexar, cole o endereço do repositório e peça a mesma coisa. Em Claude Code, Codex e OpenCode, outra opção é pedir para colocar a pasta da skill em `~/.claude/skills/`, `~/.agents/skills/` ou `.opencode/skills/` do projeto.
+
+### Passo 3: conferir
+
+Abra uma conversa **nova** e pergunte se a skill `slides-impecaveis` aparece na lista. Depois faça um teste pequeno:
+
+> Use a skill slides-impecaveis e transforme este texto em cinco slides: [cole seu texto aqui]
+
+Se o agente disser que não conseguiu rodar alguma conferência, trate aquele ponto como **não verificado**.
+
+### Na hora de apresentar
+
+| Tecla | O que faz |
+|---|---|
+| `→` e `←` | Avançar e voltar um slide |
+| Número + `Enter` | Ir direto para o slide |
+| `F` | Tela cheia |
+| `G` | Ver todos os slides de uma vez |
+| `P` | Janela do apresentador, com o próximo slide e o cronômetro |
+| `B` / `W` | Tela preta / tela branca |
+| `I` | Créditos das imagens e dos dados |
+| `N` | Notas |
+| `?` | Ajuda |
+
+### Deu errado?
+
+| Problema | O que tentar |
+|---|---|
+| A skill não aparece na lista | Abra uma conversa nova; confira se ela foi instalada na pasta que o agente lê. |
+| O agente só leu o ZIP, sem instalar | Repita o pedido dizendo: "instale a skill na pasta de skills e me confirme o caminho do arquivo SKILL.md". |
+| Falta Python ou Chromium | Peça ao agente para rodar `python3 scripts/verificar_ambiente.py` e dizer o que falta. |
+| O PDF ou o PPTX não saiu | Peça para rodar a conferência completa (`fazer.py` sem `--rapido`); o modo rascunho de propósito não gera PPTX. |
+| Nada funciona | Anexe o ZIP e peça: "leia o arquivo SKILL.md deste ZIP e siga as instruções". Não é instalação, mas permite experimentar. |
+
+<details>
+<summary><b>Detalhes técnicos (para quem quer mexer nos bastidores)</b></summary>
+
+### O que mudou na v2.0.0
+
+Mesmos portões de qualidade da v1 — fontes, ocupação, contraste, imagens reais e avaliador visual no final — com menos tempo e menos gasto de tokens. A verificação passou a ser incremental, com cache por slide; o `deck.py` mostra e edita um slide por vez; `fazer.py --rapido` gera rascunhos; `construir.py` faz pré-voo estático; cada rodada grava tempos em `dist/tempo.json`. Detalhes arquivo por arquivo em `CHANGELOG.md`.
+
+### Comandos avulsos
+
+```bash
+python3 scripts/novo_projeto.py aula --texto aula.docx
+python3 scripts/teste_visao.py aula
+python3 scripts/fazer.py aula
+python3 scripts/fazer.py aula --rapido
+python3 scripts/deck.py aula slide 12
+python3 scripts/deck.py aula set 12 --campo titulo --valor "Nova afirmação"
+python3 scripts/construir.py aula
+python3 scripts/verificar.py aula
+python3 scripts/amostra_temas.py
+python3 scripts/revisao.py aula
+python3 scripts/trava.py aula
+python3 scripts/exportar_pdf.py aula
+python3 scripts/exportar_pptx.py aula --conferir
+python3 scripts/converter_html.py deck.html --saida convertido/
+python3 scripts/instalar_fontes.py
+```
+
+`deck.py` evita ler o deck inteiro: mostra só o slide pedido e aplica edições por campo ou por um JSON parcial. Nas rodadas de correção, `fazer.py` re-mede só os slides alterados e os vizinhos imediatos, reaproveitando as capturas dos demais (`verificacao/cache.json`). A verificação completa roda na primeira vez ou quando o cache invalida.
+
+### Estrutura do repositório
 
 ```
 SKILL.md                 instruções para o agente (comece aqui)
@@ -66,10 +174,14 @@ assets/fontes-ttf        as mesmas fontes para instalar e usar no PowerPoint
 exemplos/                deck de exemplo, catálogo de layouts e referências comentadas
 ```
 
-## Exemplos
+### Exemplos e verificação
 
-`exemplos/federalismo/` é um deck completo de 19 slides com imagens de acervo, verificado em todas as medições. O painel do avaliador e as exportações de rascunho saem com `revisao.py` e os exportadores. `exemplos/catalogo-layouts/` mostra os 21 layouts. `exemplos/README.md` traz as folhas de contato e o que copiar ou evitar em decks de referência.
+`exemplos/federalismo/` é um deck completo de 19 slides com imagens de acervo. `exemplos/catalogo-layouts/` mostra os 21 layouts; `exemplos/README.md` traz folhas de contato e o que copiar ou evitar. Os exemplos vêm sem HTML, folhas, aprovação registrada, PDF e PPTX para o pacote ficar leve: `python3 scripts/fazer.py exemplos/federalismo` constrói, aprova e exporta.
 
-Os exemplos vêm sem HTML, sem folhas, sem aprovação registrada e sem PDF e PPTX, para o pacote ficar leve. `python3 scripts/fazer.py exemplos/federalismo` constrói, aprova e exporta.
+Em 3 de dezembro de 2026, com Chromium real, o teste no federalismo registrou 32,6 s no modo rápido, 39,4 s no modo final e 6,7 s na verificação incremental depois de editar um slide (3 re-medidos, 16 reaproveitados). Os tempos com navegador falso valem só como teste de pipeline. Detalhes e comandos em `TESTE.md`.
 
-Licenças das fontes e das imagens em `LICENSE-NOTES.md`.
+### Licença
+
+MIT. Procedência de fontes e imagens em `LICENSE-NOTES.md`.
+
+</details>
