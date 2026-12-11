@@ -24,6 +24,7 @@ from datetime import date
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
+sys.path.insert(0, str(AQUI))
 SKILL = AQUI.parent
 PERFIS = ("aula", "congresso", "banca", "palestra", "gestores")
 
@@ -48,7 +49,19 @@ def main():
     ap.add_argument("--verbatim", action="store_true")
     ap.add_argument("--exemplo", action="store_true")
     ap.add_argument("--perfil", choices=PERFIS, help="perfil da apresentação (vai para contrato.perfil)")
+    import politicas
+    ap.add_argument("--modo", choices=politicas.MODOS, default="classic")
+    ap.add_argument("--qualidade", choices=politicas.QUALIDADES, default="profissional")
+    ap.add_argument("--formatos", nargs="+", choices=("html", "pdf", "pptx"))
     a = ap.parse_args()
+
+    def configurar():
+        arquivo = proj / "deck.json"
+        dados = json.loads(arquivo.read_text(encoding="utf8"))
+        dados.update(modo=a.modo, qualidade=a.qualidade)
+        if a.formatos:
+            dados["formatos"] = list(dict.fromkeys(["html", *a.formatos]))
+        arquivo.write_text(json.dumps(dados, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
     proj = Path(a.projeto)
     if proj.exists() and any(proj.iterdir()):
         print(f"ERRO {proj} já existe e não está vazio. Escolha outro nome.")
@@ -58,6 +71,7 @@ def main():
         shutil.copytree(ex, proj, ignore=shutil.ignore_patterns("dist", "verificacao", "revisao", "amostra-temas", "brutas"))
         if a.perfil:
             gravar_perfil(proj, a.perfil)
+        configurar()
         print(f"cópia do exemplo em {proj}. Rode: python3 scripts/construir.py {proj}")
         return 0
     (proj / "assets" / "brutas").mkdir(parents=True)
@@ -75,6 +89,7 @@ def main():
         shutil.copy(SKILL / "templates" / "projeto-modelo" / "deck.json", proj / "deck.json")
     if a.perfil:
         gravar_perfil(proj, a.perfil)
+    configurar()
     print(f"projeto criado em {proj}.\nPróximos passos: scripts/teste_visao.py {proj} (uma vez), contrato e slides no deck.json"
           f" (tema \"auto\"), imagens com scripts/imagens.py e, por fim, scripts/fazer.py {proj}.")
     return 0

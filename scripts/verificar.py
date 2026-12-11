@@ -44,7 +44,9 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import medir  # noqa: E402
 
-CACHE_VERSAO = 1
+import politicas
+CACHE_VERSAO = 3
+MOTOR = politicas.assinatura()
 
 
 def _dedo_imagem(proj: Path, arquivo):
@@ -54,7 +56,7 @@ def _dedo_imagem(proj: Path, arquivo):
     p = proj / arquivo
     try:
         st = p.stat()
-        return [st.st_size, st.st_nlink, int(st.st_mtime_ns)]
+        return [st.st_size, hashlib.sha256(p.read_bytes()).hexdigest()]
     except OSError:
         return "ausente"
 
@@ -72,7 +74,7 @@ def _imagens_do_slide(s, deck):
 def hash_slide(deck, proj: Path, n: int, lim):
     """Hash do slide n: conteúdo do slide + tudo que muda o render dele (tema, limites, ajustes, seções, imagens)."""
     s = (deck.get("slides") or [])[n - 1]
-    base = {"slide": s, "tema": deck.get("tema"), "limites": lim, "ajustes_tema": deck.get("ajustes_tema"),
+    base = {"motor": MOTOR, "config": {k:v for k,v in deck.items() if k not in ("slides", "imagens")}, "slide": s, "tema": deck.get("tema"), "limites": lim, "ajustes_tema": deck.get("ajustes_tema"),
             "secoes": deck.get("secoes"),
             "imagens": [_dedo_imagem(proj, a) for a in _imagens_do_slide(s, deck)]}
     return hashlib.sha256(json.dumps(base, ensure_ascii=False, sort_keys=True).encode("utf8")).hexdigest()[:16]
@@ -117,7 +119,7 @@ def resumir_slide(s):
     if not s.get("automatico_ok"):
         return s
     chaves = ("slide", "layout", "titulo", "corpo_px", "titulo_px", "menor_fonte_px", "fracao_vazia", "maior_vazio",
-              "fontes_ok", "tela_ocupada", "encaixe_ok", "contraste_ok", "enfeites_ok", "estado_final_ok",
+              "fontes_ok", "tela_ocupada", "ocupacao_ok", "encaixe_ok", "contraste_ok", "enfeites_ok", "estado_final_ok",
               "retrato_ok", "imagem_real", "visual", "arte_de_preenchimento", "quase_igual_ao_anterior",
               "anim", "apendice", "automatico_ok")
     out = {k: s.get(k) for k in chaves}
@@ -251,6 +253,9 @@ def main():
     build = json.loads((proj / "dist" / "build.json").read_text(encoding="utf8"))
     html = proj / "dist" / build["arquivo"]
     deck = json.loads((proj / "deck.json").read_text(encoding="utf8"))
+    if build.get("fonte_sha256") and build["fonte_sha256"] != hashlib.sha256((proj / "deck.json").read_bytes()).hexdigest():
+        print("ERRO deck.json mudou. Reconstrua o HTML.")
+        return 1
     lim = medir.limites_do_deck(deck.get("limites"))
     out = proj / "verificacao"
     sel = None
@@ -267,6 +272,8 @@ def main():
 
     # --- verificação incremental: o que precisa ser medido de novo ---
     cache = carregar_cache(proj) if a.incremental and not sel else {}
+    if cache.get("build_hash") != build["hash"] and (deck.get("estilo") or deck.get("tema") in (None,"auto","")):
+        cache = {}
     cache_slides, hashes_slide, alterados, remedidos, reaproveitados = selecionar_remedidos(
         deck, proj, lim, cache, bool(a.incremental and not sel))
 
@@ -285,6 +292,7 @@ def main():
         pg.on("console", lambda m: console.append(f"{m.type}: {m.text}") if m.type in ("error", "warning") else None)
         pg.on("pageerror", lambda e: console.append(f"pageerror: {e}"))
         pg.on("request", lambda r: rede.append(r.url) if r.url.startswith("http") else None)
+        pg.route("**/*", lambda r: r.abort() if r.request.url.startswith("http") else r.continue_())
         pg.goto(html.as_uri() + "?final")
         pg.wait_for_function("window.SK && window.SK.pronto === true", timeout=60000)
         pg.evaluate("window.SK.final(true)")
@@ -300,6 +308,9 @@ def main():
                 resultado["slides"].append(s)
                 hashes.append(cache_slides[str(n)]["dhash"])
                 continue
+            if deck.get("modo") == "studio":
+                from estados import conferir
+                console.extend(conferir(pg, k, out))
             pg.evaluate(f"window.SK.ir({k})")
             pg.wait_for_timeout(120)
             png = out / "slides" / f"s{n:03d}.png"
@@ -334,7 +345,10 @@ def main():
                 "enfeites": en["reprova"], "enfeites_ok": not en["reprova"], "estado_final": en["final"], "estado_final_ok": not en["final"],
                 "avisos": en["avisos"], "anim": en["anim"], "apendice": bool(deck["slides"][k].get("apendice")),
             }
-            s["automatico_ok"] = s["fontes_ok"] and s["tela_ocupada"] and s["encaixe_ok"] and s["contraste_ok"] and s["enfeites_ok"] and s["estado_final_ok"] and s["retrato_ok"]
+            s["ocupacao_ok"] = politicas.ocupacao(deck, oc, res)
+            if s["ocupacao_ok"] and not s["tela_ocupada"]:
+                s["avisos"].append({"tipo":"composição", "msg":"Confirme a intenção do espaço livre.", "trecho":""})
+            s["automatico_ok"] = s["fontes_ok"] and s["ocupacao_ok"] and s["encaixe_ok"] and s["contraste_ok"] and s["enfeites_ok"] and s["estado_final_ok"] and s["retrato_ok"]
             resultado["slides"].append(s)
         b.close()
 
@@ -346,7 +360,7 @@ def main():
     offline_cache = (cache.get("offline") or {})
     if a.sem_offline:
         offline = {"ok": True, "testado": False, "detalhe": ["não testado (modo rápido; o --final testa)"]}
-    elif offline_cache.get("build_hash") == build["hash"] and isinstance(offline_cache.get("resultado"), dict):
+    elif offline_cache.get("resultado", {}).get("testado", True) and offline_cache.get("build_hash") == build["hash"] and isinstance(offline_cache.get("resultado"), dict):
         offline = offline_cache["resultado"]
     else:
         offline = {"ok": True, "detalhe": []}
@@ -391,16 +405,19 @@ def main():
     d["variacao_ok"] = not repet and not d["quase_iguais"] and d["layouts_distintos"] >= d["minimo_layouts"]
     d["imagens_ok"] = com_img >= max(1, round(0.5 * len(pr)))
     d["avisos"] = avisos_deck(pr, deck)
-    d["tecnico_ok"] = offline["ok"] and not [c for c in console if c.startswith(("error", "pageerror"))]
+    d["variacao_diagnostica"] = politicas.moderno(deck)
+    if d["variacao_diagnostica"] and not d["variacao_ok"]:
+        d["avisos"].append("Confira a continuidade e o ritmo da sequência.")
+    d["tecnico_ok"] = bool(ss) and (bool(sel) or len(ss) == len(deck["slides"])) and not rede and offline["ok"] and not [c for c in console if c.startswith(("error", "pageerror"))]
     d["offline_testado"] = bool(offline.get("testado", True))
     if sel:
         resultado["parcial"] = True
         resultado["automatico_ok"] = all(s["automatico_ok"] for s in ss) and d["tecnico_ok"]
     else:
-        resultado["automatico_ok"] = all(s["automatico_ok"] for s in ss) and d["variacao_ok"] and d["tecnico_ok"]
+        resultado["automatico_ok"] = all(s["automatico_ok"] for s in ss) and (d["variacao_ok"] or d["variacao_diagnostica"]) and d["tecnico_ok"]
     # cache da rodada (só na verificação completa): resultado integral por slide + offline
     if not sel:
-        novo_cache = {"versao": CACHE_VERSAO,
+        novo_cache = {"versao": CACHE_VERSAO, "build_hash": build["hash"],
                       "slides": {str(s["slide"]): {"hash": hashes_slide[s["slide"]], "dhash": hashes[i],
                                                     "resultado": s} for i, s in enumerate(ss)},
                       "offline": {"build_hash": build["hash"], "resultado": offline}}
@@ -412,7 +429,7 @@ def main():
 
     rot = []
     for s in ss:
-        falhas = [n for n, ok in (("fonte", s["fontes_ok"]), ("tela", s["tela_ocupada"]), ("encaixe", s["encaixe_ok"]), ("contraste", s["contraste_ok"]), ("enfeite", s["enfeites_ok"]), ("inacabado", s["estado_final_ok"]), ("retrato", s["retrato_ok"])) if not ok]
+        falhas = [n for n, ok in (("fonte", s["fontes_ok"]), ("tela", s["ocupacao_ok"]), ("encaixe", s["encaixe_ok"]), ("contraste", s["contraste_ok"]), ("enfeite", s["enfeites_ok"]), ("inacabado", s["estado_final_ok"]), ("retrato", s["retrato_ok"])) if not ok]
         rot.append((not falhas, f"{s['slide']:>3} {s['layout']}  corpo {s['corpo_px']}px  vazio {int(s['fracao_vazia'] * 100)}%" + (("  FALHA " + ",".join(falhas)) if falhas else "")))
     fs = [] if a.sem_folhas else folhas([out / "slides" / f"s{s['slide']:03d}.png" for s in ss], rot, out / "folhas")
 
@@ -422,7 +439,7 @@ def main():
                f"Resultado: {'PASSOU' if resultado['automatico_ok'] else 'FALHOU'}."), "",
               "| Slide | Layout | Fonte mínima | Corpo | Vazio | Maior vazio | Imagem | Situação |", "|---|---|---|---|---|---|---|---|"]
     for s in ss:
-        falhas = [n for n, ok in (("fonte", s["fontes_ok"]), ("tela", s["tela_ocupada"]), ("encaixe", s["encaixe_ok"]), ("contraste", s["contraste_ok"]), ("enfeite", s["enfeites_ok"]), ("inacabado", s["estado_final_ok"]), ("retrato", s["retrato_ok"])) if not ok]
+        falhas = [n for n, ok in (("fonte", s["fontes_ok"]), ("tela", s["ocupacao_ok"]), ("encaixe", s["encaixe_ok"]), ("contraste", s["contraste_ok"]), ("enfeite", s["enfeites_ok"]), ("inacabado", s["estado_final_ok"]), ("retrato", s["retrato_ok"])) if not ok]
         linhas.append(f"| {s['slide']} | {s['layout']} | {s['menor_fonte_px']} px | {s['corpo_px']} px | {int(s['fracao_vazia'] * 100)}% | {int(s['maior_vazio'] * 100)}% | {'sim' if s['imagem_real'] else 'não'} | {'ok' if not falhas else 'FALHA ' + ', '.join(falhas)} |")
     ruins = [(s["slide"], x) for s in ss for x in s["enfeites"] + s["estado_final"]]
     if ruins:

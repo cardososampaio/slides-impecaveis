@@ -33,7 +33,7 @@ def _n(s):
     return unicodedata.normalize("NFKD", str(s).lower()).encode("ascii", "ignore").decode()
 
 
-def sugerir(deck):
+def sugerir(deck, *, ranking=False):
     """Três temas (segura, ousada, curinga) a partir do contrato. Devolve [(tema, papel, motivo)]."""
     con = deck.get("contrato") or {}
     perfil = con.get("perfil") or "aula"
@@ -47,6 +47,10 @@ def sugerir(deck):
         p += (2 if not m["claro"] else -1) if escura else (0 if m["claro"] else -2)
         nota[t] = p
     ordem = sorted(TEMAS, key=lambda t: (-nota[t], t))
+    if ranking:
+        # Um tema mencionado pelo nome é uma indicação explícita de direção.
+        direcao = _n(con.get("mundo", "") + " " + str(deck.get("direcao", "")))
+        return sorted(ordem, key=lambda t: -(nota[t] + 8 * int(t in direcao.split())))
     segura = next(t for t in ordem if TEMAS[t]["ousadia"] <= 2 and TEMAS[t]["formalidade"] != "baixa")
     ousada = next((t for t in ordem if TEMAS[t]["ousadia"] == 3 and t != segura and nota[t] >= 0), next(t for t in ordem if t != segura))
     resto = [t for t in ordem if t not in (segura, ousada) and nota[t] >= 0 and TEMAS[t]["arte"] != TEMAS[segura]["arte"]] or [t for t in ordem if t not in (segura, ousada)]

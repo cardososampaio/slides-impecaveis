@@ -105,8 +105,11 @@ def checar(proj: Path):
     html = proj / "dist" / build.get("arquivo", "")
     if not html.is_file():
         return False, [f"o HTML {build.get('arquivo')} não está em dist/. Construa de novo."]
-    if hashlib.sha256(html.read_bytes()).hexdigest()[:16] != build["hash"]:
+    real = hashlib.sha256(html.read_bytes()).hexdigest()
+    if build["hash"] not in (real, real[:16]):
         motivos.append("o HTML em dist/ foi alterado depois de construído. Nunca edite o HTML. Edite deck.json e construa de novo.")
+    if build.get("fonte_sha256") and hashlib.sha256((proj / "deck.json").read_bytes()).hexdigest() != build["fonte_sha256"]:
+        motivos.append("deck.json mudou. Reconstrua e verifique.")
     if build.get("rascunho"):
         motivos.append("o HTML atual foi construído com --rascunho. Construa sem a opção e verifique de novo.")
     rp = proj / "verificacao" / "relatorio.json"
@@ -115,6 +118,8 @@ def checar(proj: Path):
     rel = json.loads(rp.read_text(encoding="utf8"))
     if rel.get("hash") != build["hash"]:
         motivos.append("a verificação é de outra versão do deck. Rode scripts/verificar.py de novo.")
+    if rel.get("parcial") or (rel.get("deck") or {}).get("offline_testado") is False:
+        motivos.append("Falta verificação completa offline.")
     frouxos = medir.limites_frouxos(rel.get("limites") or {})
     if frouxos:
         motivos.append("a verificação usou limites mais frouxos que os da skill: " + ", ".join(frouxos) + ".")
@@ -130,6 +135,8 @@ def checar(proj: Path):
         motivos.append("o parecer é de outra versão do deck. Qualquer mudança exige nova avaliação.")
     av = par.get("avaliador") or {}
     if av.get("tipo") == "automatico":
+        if build.get("qualidade") == "maximo":
+            motivos.append("Qualidade máxima exige revisão visual independente.")
         if par.get("hash") != build["hash"]:
             motivos.append("a aprovação automática é de outra versão do deck. Rode scripts/fazer.py de novo.")
         if not par.get("aprovado"):
@@ -216,6 +223,9 @@ def parecer_atual(proj: Path):
 def registrar_automatico(proj: Path, nota=""):
     """Aprovação pelas verificações automáticas. Diz com franqueza se houve ou não revisão visual."""
     build, rel = _base(proj)
+    anterior = parecer_atual(proj)
+    if build.get("qualidade") == "maximo" or (anterior and not anterior.get("aprovado")):
+        raise SystemExit("ERRO revisão independente pendente.")
     if not rel.get("automatico_ok"):
         raise SystemExit("ERRO a verificação automática não passou. Corrija antes de aprovar.")
     _gravar(proj, {"hash": build["hash"], "arquivo": build["arquivo"], "data": datetime.now(timezone.utc).isoformat(),

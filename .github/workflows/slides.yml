@@ -1,0 +1,23 @@
+name: Slides offline
+on:
+  push:
+    branches: [codex/classic-studio-v3, main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright numpy pillow python-pptx
+      - run: python -m playwright install --with-deps chromium --only-shell
+      - run: python -m unittest discover -s tests -p test_v3.py -v
+      - run: python tests/navegador_v3.py

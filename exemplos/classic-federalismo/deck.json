@@ -1,0 +1,40 @@
+{
+  "slides": [
+    {
+      "layout": "diagrama",
+      "titulo": "A dupla segurança de Madison",
+      "itens": [
+        "O poder do povo é dividido entre dois governos",
+        "Cada governo divide seu poder entre três ramos",
+        "Um controla o outro, e cada um controla a si mesmo"
+      ],
+      "diagrama": {
+        "tipo": "cadeia",
+        "nos": [
+          "Povo",
+          "União e estados",
+          "Três poderes em cada um"
+        ],
+        "destaque": [
+          0
+        ]
+      },
+      "fonte": "Madison, O Federalista nº 51 (1788).",
+      "notas": "3 min. No nº 51 Madison chama a combinação de divisão federal e separação de poderes de dupla segurança para os direitos do povo."
+    }
+  ],
+  "slug": "classic-federalismo",
+  "titulo": "A dupla segurança de Madison",
+  "modo": "classic",
+  "tema": "editorial",
+  "idioma": "pt-BR",
+  "contrato": {
+    "tese": "A dupla segurança de Madison",
+    "mundo": "Ensaio editorial sobre papel claro",
+    "historia": "Pergunta, mecanismo e interpretação",
+    "primeira_tela": "A dupla segurança de Madison",
+    "publico": "Graduação ou capacitação",
+    "sala": "clara",
+    "duracao_min": 6
+  }
+}
