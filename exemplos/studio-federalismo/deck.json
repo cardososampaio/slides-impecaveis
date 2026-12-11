@@ -1,0 +1,29 @@
+{
+  "slides": [
+    {
+      "layout": "livre",
+      "titulo": "A dupla segurança de Madison",
+      "relacao": "subdivisão",
+      "intencao": "Localizar as duas divisões do poder",
+      "ancora": "Povo",
+      "html": "<div data-txt data-role=\"titulo\" style=\"position:absolute;top:90px;left:110px;width:1700px;color:#133e47;font-size:96px;line-height:1.18;font-family:Georgia,serif\">A dupla segurança de Madison</div><div data-txt data-role=\"corpo\" style=\"position:absolute;top:280px;left:110px;width:1700px;color:#133e47;font-size:70px;line-height:1.18;text-align:center\">Povo</div><svg aria-hidden=\"true\" data-etapa=\"01\" style=\"position:absolute;left:0;top:370px;width:1920px;height:108px\"><path d=\"M960 0V54M520 108V54H1400V108\" stroke=\"#133e47\" fill=\"none\" stroke-width=\"5\"/></svg><div data-txt data-role=\"corpo\" data-etapa=\"01\" data-a=\"sobe\" style=\"position:absolute;top:480px;left:120px;width:800px;color:#ffffff;font-size:60px;line-height:1.18;background:#134651;padding:22px 0;text-align:center\">Governo federal</div><div data-txt data-role=\"corpo\" data-etapa=\"02\" data-a=\"sobe\" style=\"position:absolute;top:655px;left:120px;width:800px;color:#134651;font-size:46px;line-height:1.18;text-align:center\">Legislativo · Executivo · Judiciário</div><div data-txt data-role=\"corpo\" data-etapa=\"01\" data-a=\"sobe\" style=\"position:absolute;top:480px;left:1000px;width:800px;color:#ffffff;font-size:60px;line-height:1.18;background:#84341e;padding:22px 0;text-align:center\">Governos estaduais</div><div data-txt data-role=\"corpo\" data-etapa=\"02\" data-a=\"sobe\" style=\"position:absolute;top:655px;left:1000px;width:800px;color:#84341e;font-size:46px;line-height:1.18;text-align:center\">Legislativo · Executivo · Judiciário</div><div data-txt data-role=\"corpo\" data-etapa=\"03\" data-a=\"sobe\" style=\"position:absolute;top:850px;left:110px;width:1700px;color:#133e47;font-size:48px;line-height:1.18;border-top:3px solid;padding-top:26px\">Os governos se limitam entre si. Cada um também tem controles internos.</div>",
+      "etapas": true,
+      "notas": "3 min. No nº 51 Madison chama a combinação de divisão federal e separação de poderes de dupla segurança para os direitos do povo.",
+      "fonte": "Madison, O Federalista nº 51 (1788)."
+    }
+  ],
+  "slug": "studio-federalismo",
+  "titulo": "A dupla segurança de Madison",
+  "modo": "studio",
+  "tema": "editorial",
+  "idioma": "pt-BR",
+  "contrato": {
+    "tese": "A dupla segurança de Madison",
+    "mundo": "Ensaio editorial sobre papel claro",
+    "historia": "Pergunta, mecanismo e interpretação",
+    "primeira_tela": "A dupla segurança de Madison",
+    "publico": "Graduação ou capacitação",
+    "sala": "clara",
+    "duracao_min": 6
+  }
+}

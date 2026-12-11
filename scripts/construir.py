@@ -20,6 +20,8 @@ import sys
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
+sys.path.insert(0, str(AQUI))
+import politicas
 SKILL = AQUI.parent
 RUNTIME = SKILL / "templates" / "runtime"
 FONTES = SKILL / "assets" / "fontes"
@@ -61,7 +63,7 @@ def estilo_e_paleta(deck, proj: Path):
         else:
             est = json.loads(achou[0].read_text(encoding="utf8"))
             for k in ("tema", "paleta"):
-                if est.get(k) and not deck.get(k):
+                if est.get(k) and (not deck.get(k) or (k == "tema" and deck[k] == "auto")):
                     deck[k] = est[k]
             deck["ajustes_tema"] = {**(est.get("ajustes_tema") or {}), **(deck.get("ajustes_tema") or {})}
     pal = deck.get("paleta")
@@ -299,10 +301,14 @@ def tema_automatico(deck):
     """Tema escolhido pelo contrato (perfil, mundo, público, sala), sem construir amostras."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from amostra_temas import sugerir
+    if politicas.moderno(deck):
+        return sugerir(deck, ranking=True)[0]
     return sugerir(deck)[0][0]
 
 
 def validar(deck, proj: Path):
+    for problema in politicas.problemas(deck):
+        erro(problema)
     if deck.get("tema") in (None, "", "auto"):
         deck["tema"] = tema_automatico(deck)
         aviso(f'tema escolhido automaticamente pelo contrato: "{deck["tema"]}". Grave "tema" no deck.json para fixar.')
@@ -374,7 +380,7 @@ def validar(deck, proj: Path):
         it = s.get("intensidade")
         if it is not None and it not in ("sobrio", "padrao", "vivo"):
             erro(f'{onde}: "intensidade" {it!r} não existe. Use sobrio, padrao ou vivo.')
-        if n and s.get("etapas") and not (s.get("itens") or s.get("grafico") or s.get("diagrama")):
+        if n and s.get("etapas") and s.get("layout") != "livre" and not (s.get("itens") or s.get("grafico") or s.get("diagrama")):
             aviso(f'slide {n}: "etapas" revela itens, peças de gráfico ou caixas de diagrama, e este slide não tem nenhum deles.')
         if s.get("morph") and n and not s.get("imagem"):
             aviso(f'slide {n}: "morph" liga a imagem principal, mas o slide não tem "imagem".')
@@ -446,7 +452,7 @@ def validar(deck, proj: Path):
             aviso(f'imagem "{k}" declarada e não usada.')
     for i in range(2, len(seq)):
         if seq[i][1] == seq[i - 1][1] == seq[i - 2][1] and seq[i][1] not in ("livre",):
-            erro(f"slides {seq[i - 2][0]} a {seq[i][0]}: três slides seguidos com o layout {seq[i][1]!r}. Varie.")
+            (aviso if politicas.moderno(deck) else erro)(f"slides {seq[i - 2][0]} a {seq[i][0]}: três slides seguidos com o layout {seq[i][1]!r}. Confira se a repetição ajuda a comparar.")
     # perfil, apêndice e tempo (references/14-apresentacao-de-pesquisa.md)
     perfil = con.get("perfil") or "aula"
     if perfil not in ("aula", "congresso", "banca", "palestra", "gestores"):
@@ -611,8 +617,10 @@ def main():
     saida.parent.mkdir(parents=True, exist_ok=True)
     pagina = montar(deck, proj, a.rascunho)
     saida.write_text(pagina, encoding="utf8", newline="")  # sem newline="" o Windows grava CRLF e o hash da trava nunca confere
-    h = hashlib.sha256(pagina.encode("utf8")).hexdigest()[:16]
+    h = hashlib.sha256(pagina.encode("utf8")).hexdigest()
     (proj / "dist" / "build.json").write_text(json.dumps({"arquivo": saida.name, "hash": h, "slides": len(deck.get("slides", [])),
+                                                           "modo": deck.get("modo", "legado"), "qualidade": deck.get("qualidade", "profissional"),
+                                                           "fonte_sha256": hashlib.sha256((proj / "deck.json").read_bytes()).hexdigest(),
                                                            "rascunho": a.rascunho}, indent=1), encoding="utf8")
     mb = saida.stat().st_size / 1e6
     print(f"OK {saida} ({len(deck.get('slides', []))} slides, {mb:.1f} MB, hash {h}){' [RASCUNHO]' if a.rascunho else ''}")

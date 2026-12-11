@@ -72,8 +72,18 @@ def imagens(origem: Path, pags, tmp: Path):
         with sync_playwright() as p:
             b = p.chromium.launch()
             pg = b.new_page(viewport={"width": 1920, "height": 1080})
+            pg.route("**/*", lambda r: r.abort() if r.request.url.startswith("http") else r.continue_())
             pg.goto(origem.resolve().as_uri() + ("?final" if "sk" in origem.read_text(encoding="utf8", errors="ignore")[:4000] else ""))
             pg.wait_for_timeout(1500)
+            pg.evaluate("document.fonts.ready")
+            medidas = pg.evaluate("""() => [...document.querySelectorAll('h1,h2,p,img,svg,[data-txt]')].flatMap(el => {
+              const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+              if (!r.width || !r.height || r.bottom <= 0 || r.top >= innerHeight || s.visibility === 'hidden') return [];
+              return [{tipo: el.localName, xywh:[r.x/innerWidth,r.y/innerHeight,r.width/innerWidth,r.height/innerHeight],
+                familia:s.fontFamily, tamanho:s.fontSize, peso:s.fontWeight, entrelinha:s.lineHeight,
+                animacao:s.animationName, duracao:s.animationDuration}];
+            }).slice(0,200)""")
+            (tmp / "medidas.json").write_text(json.dumps(medidas), encoding="utf8")
             out = tmp / "html.png"
             pg.screenshot(path=str(out))
             b.close()
@@ -205,6 +215,15 @@ def main():
     nome = re.sub(r"[^\w-]+", "-", a.nome or origem.stem).strip("-").lower()
     with tempfile.TemporaryDirectory() as t:
         ims = imagens(origem, paginas(a.paginas), Path(t))
+        sys.path.insert(0,str(Path(__file__).resolve().parent))
+        from referencias_visuais import observar
+        try:
+            observacoes = observar(origem,paginas(a.paginas),ims)
+        except Exception as exc:
+            observacoes = {"limite": str(exc)}
+        html_info = Path(t) / "medidas.json"
+        if html_info.exists():
+            observacoes["medido_html"] = json.loads(html_info.read_text(encoding="utf8"))
         if ims is None:
             paleta = cores_tema_pptx(origem)
             print("AVISO LibreOffice indisponível: usei as cores do tema do PPTX, não as dos slides.")
@@ -223,7 +242,7 @@ def main():
     tema = min(base, key=lambda n: np.linalg.norm(base[n][0] - f) + 0.6 * np.linalg.norm(base[n][1] - tt))
     pasta = Path(a.pasta).expanduser()
     pasta.mkdir(parents=True, exist_ok=True)
-    dados = {"tema": tema, "ajustes_tema": aj, "origem": str(origem.resolve()), "data": datetime.now().strftime("%Y-%m-%d")}
+    dados = {"observacoes": observacoes, "tema": tema, "ajustes_tema": aj, "origem": str(origem.resolve()), "data": datetime.now().strftime("%Y-%m-%d")}
     (pasta / f"{nome}.json").write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf8")
     amostra = Image.new("RGB", (120 * len(paleta), 160), (255, 255, 255))
     for i, (c, w) in enumerate(paleta):

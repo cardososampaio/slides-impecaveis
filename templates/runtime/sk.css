@@ -361,3 +361,10 @@ html.sk-rascunho .sk-slide::before{content:"RASCUNHO · NÃO APROVADO";position:
 /* modo final (captura, PDF, PPTX): sem transição nem animação */
 html.sk-final .sk-slide{transition:none!important}
 html.sk-final .sk-slide *,html.sk-final .sk-slide *::before,html.sk-final .sk-slide *::after{animation:none!important;transition:none!important}
+
+/* O foco permanece visível em controles da cena. */
+.sk-slide :focus-visible{outline:4px solid currentColor;outline-offset:6px}
+html.sk-sem-movimento .sk-slide,html.sk-sem-movimento .sk-slide *{
+  animation:none!important;transition:none!important
+}
+html.sk-sem-movimento .sk-slide [data-etapa].sk-oculta{transform:none!important}

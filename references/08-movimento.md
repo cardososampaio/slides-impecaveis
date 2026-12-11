@@ -1,5 +1,7 @@
 # 08. Movimento
 
+Veja [Classic e Studio](15-classic-studio.md) para o controle de movimento, API de estados e botões. Em Studio, os números aparecem com o valor real desde o início.
+
 Movimento bom mostra a ordem de leitura do slide, combina com o tema e nunca se mexe sem motivo.
 
 ## Princípios

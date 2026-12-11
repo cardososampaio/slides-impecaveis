@@ -1,0 +1,26 @@
+{
+  "slides": [
+    {
+      "layout": "livre",
+      "titulo": "Quem autoriza o envio?",
+      "html": "<div data-txt data-role=\"titulo\" style=\"position:absolute;top:105px;left:110px;width:1700px;color:#133e47;font-size:94px;line-height:1.18;\">Quem autoriza o envio?</div><div data-txt data-role=\"corpo\" style=\"position:absolute;top:285px;left:110px;width:1700px;color:#133e47;font-size:48px;line-height:1.18;\">Simulação de uma rotina administrativa</div><div data-txt data-role=\"corpo\" data-etapa=\"01\" data-a=\"sobe\" style=\"position:absolute;top:440px;left:110px;width:1700px;color:#133e47;font-size:68px;line-height:1.18;\">A minuta está pronta.</div><div data-txt data-role=\"corpo\" data-etapa=\"02\" data-a=\"sobe\" style=\"position:absolute;top:610px;left:110px;width:1700px;color:#863720;font-size:68px;line-height:1.18;\">Falta a autorização da chefia.</div><div data-txt data-role=\"corpo\" data-etapa=\"03\" data-a=\"sobe\" style=\"position:absolute;top:805px;left:110px;width:1700px;color:#133e47;font-size:56px;line-height:1.18;\">Pare antes do envio e solicite a autorização.</div>",
+      "etapas": true,
+      "relacao": "decisão",
+      "notas": "Exemplo fictício. Pergunte o que falta antes de mostrar a última etapa."
+    }
+  ],
+  "slug": "studio-autorizacao",
+  "titulo": "Quem autoriza o envio?",
+  "modo": "studio",
+  "tema": "editorial",
+  "idioma": "pt-BR",
+  "contrato": {
+    "tese": "Quem autoriza o envio?",
+    "mundo": "Ensaio editorial sobre papel claro",
+    "historia": "Pergunta, mecanismo e interpretação",
+    "primeira_tela": "Quem autoriza o envio?",
+    "publico": "Graduação ou capacitação",
+    "sala": "clara",
+    "duracao_min": 6
+  }
+}

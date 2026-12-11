@@ -38,6 +38,7 @@
     if (a) l.push(a); return l;
   }
   function svgTexto(x, y, txt, tam, opt) {
+    interromper();
     opt = opt || {}; const linhas = opt.n ? quebra(txt, opt.n) : [String(txt)]; const lh = tam * (opt.lh || 1.15);
     const y0 = opt.meio ? y - ((linhas.length - 1) * lh) / 2 : y;
     return '<text data-role="' + (opt.papel || 'rotulo') + '" data-txt x="' + f1(x) + '" y="' + f1(y0) + '" font-size="' + tam + '" text-anchor="' + (opt.a || 'start') + '" fill="' + (opt.cor || 'currentColor') +
@@ -76,6 +77,7 @@
     return s.morph === true || (a && a.morph === true && a.imagem === k) ? 'img-' + k : '';
   }
   function img(chave, opt) {
+    interromper();
     opt = opt || {};
     const im = (D.imagens || {})[chave];
     if (!im) return '';
@@ -455,6 +457,7 @@
   const fonteVisivel = (s) => s.fonte && (D.fontes_no_slide === true || s.fonte_visivel === true);
   function fonte(s) { return fonteVisivel(s) ? '<p class="sk-fonte" data-role="legenda" data-txt' + A('aparece') + '>' + md(s.fonte) + '</p>' : ''; }
   function visual(s, W, H, i, opt) {
+    interromper();
     opt = opt || {};
     if (s.grafico) return '<div class="sk-campo" style="display:flex;flex-direction:column;padding:60px 56px 56px;gap:18px"><div style="flex:1;position:relative;background:var(--papel);border-radius:var(--raio,14px);color:var(--tinta)">' +
       '<div style="position:absolute;inset:30px 34px 26px">' + grafico(s.grafico, W - 180, H - 230) + '</div></div>' + (s.fonte ? '' : '') + '</div>';
@@ -722,7 +725,26 @@
   }
   let atual = 0; const total = SLIDES.length; const PREVIA = Q.has('sk-previa');
   const canal = (!PREVIA && 'BroadcastChannel' in window) ? new BroadcastChannel('slides-impecaveis') : null;
-  const REDUZ = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let REDUZ = media.matches || D.movimento === 'nenhum';
+  let transicao = null, geracao = 0;
+  const limparClones = new Set();
+  function interromper() {
+    geracao++;
+    clearTimeout(limpa);
+    if (transicao) { transicao.skipTransition(); transicao = null; }
+    limparClones.forEach(limpar => limpar());
+    palco.querySelectorAll('.sk-morfando,[style*="view-transition-name"]').forEach(el => {
+      el.style.viewTransitionName = '';
+      el.classList.remove('sk-morfando');
+    });
+  }
+  function preferencia() {
+    REDUZ = media.matches || D.movimento === 'nenhum';
+    doc.classList.toggle('sk-sem-movimento', REDUZ);
+    if (REDUZ) { interromper(); trocar(secs(), atual); }
+  }
+  media.addEventListener?.('change', preferencia);
   const TRANS = ['dissolve', 'sobe', 'assenta', 'floresce', 'respiro'];
   let limpa = 0;
   function secs() { return palco.querySelectorAll('.sk-slide'); }
@@ -733,7 +755,7 @@
   // ao revelar, a animação da peça recomeça do zero, com os atrasos internos preservados (barra antes do número)
   const animados = (els) => { const v = []; els.forEach((e) => { if (e.hasAttribute('data-a')) v.push(e); e.querySelectorAll('[data-a]').forEach((x) => v.push(x)); }); return v; };
   // peça escondida fica sem animação (uma animação em curso no compositor pintaria a peça por cima do opacity:0)
-  function esconder(els, sim) { els.forEach((e) => e.classList.toggle('sk-oculta', sim)); animados(els).forEach((e) => { if (e.dataset.d0 != null) e.style.setProperty('--d', e.dataset.d0 + 'ms'); e.style.animation = sim ? 'none' : ''; }); }
+  function esconder(els, sim) { els.forEach((e) => (e.inert = sim, e.classList.toggle('sk-oculta', sim))); animados(els).forEach((e) => { if (e.dataset.d0 != null) e.style.setProperty('--d', e.dataset.d0 + 'ms'); e.style.animation = sim ? 'none' : ''; }); }
   function replay(els) {
     const vivos = animados(els);
     const dd = vivos.map((e) => { if (e.dataset.d0 == null) e.dataset.d0 = parseFloat(e.style.getPropertyValue('--d')) || 0; return +e.dataset.d0; });
@@ -741,7 +763,7 @@
     vivos.forEach((e, j) => { e.style.setProperty('--d', (dd[j] - m) + 'ms'); e.style.animation = 'none'; });
     void palco.offsetWidth; vivos.forEach((e) => { e.style.animation = ''; });
   }
-  const movendo = () => !FINAL && doc.classList.contains('sk-mov');
+  const movendo = () => !REDUZ && !FINAL && doc.classList.contains('sk-mov');
   // troca de slide: o que sai fica parado e opaco embaixo, o que entra aparece por cima (o fundo nunca aparece entre os dois)
   function trocar(ss, i, de) {
     ss.forEach((s, j) => { s.classList.toggle('sk-ativo', j === i); s.classList.remove('sk-sai', 'sk-entra'); if (j !== i) s.querySelectorAll('.sk-morfando').forEach((e) => e.classList.remove('sk-morfando')); });
@@ -754,11 +776,12 @@
   function pares(a, b) { return Array.from(b.querySelectorAll('[data-morph]')).map((n) => [a.querySelector('[data-morph="' + CSS.escape(n.dataset.morph) + '"]'), n]).filter((p) => p[0]); }
   // morph: o mesmo objeto em dois slides vizinhos desliza e muda de tamanho do lugar antigo ao novo
   function morfar(ss, i, de, ps) {
+    const token = geracao;
     ps.forEach((p) => p[1].classList.add('sk-morfando'));
     if (document.startViewTransition) {
       ps.forEach((p, k) => { p[0].style.viewTransitionName = 'sk-m' + k; });
-      const vt = document.startViewTransition(() => { ps.forEach((p, k) => { p[0].style.viewTransitionName = ''; if (atual === i) p[1].style.viewTransitionName = 'sk-m' + k; }); trocar(ss, atual); });
-      vt.finished.finally(() => ps.forEach((p) => { p[1].style.viewTransitionName = ''; }));
+      const vt = transicao = document.startViewTransition(() => { if (token !== geracao) return; ps.forEach((p, k) => { p[0].style.viewTransitionName = ''; if (atual === i) p[1].style.viewTransitionName = 'sk-m' + k; }); trocar(ss, atual); });
+      vt.finished.then(() => { if (token === geracao) { transicao = null; ps.forEach(p => { p[1].style.viewTransitionName = ''; }); } }, () => {});
       return;
     }
     const P = palco.getBoundingClientRect(), k = P.width / 1920;
@@ -768,14 +791,21 @@
       const a = antes[j], b = caixa(n), c = n.cloneNode(true);
       c.style.cssText += ';position:absolute;margin:0;z-index:8;transform-origin:0 0;left:' + b[0] + 'px;top:' + b[1] + 'px;width:' + b[2] + 'px;height:' + b[3] + 'px';
       palco.appendChild(c); o.style.visibility = n.style.visibility = 'hidden';
-      c.animate([{ transform: 'translate(' + (a[0] - b[0]) + 'px,' + (a[1] - b[1]) + 'px) scale(' + a[2] / b[2] + ',' + a[3] / b[3] + ')' }, { transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.4,0,.2,1)' })
-        .finished.finally(() => { c.remove(); o.style.visibility = n.style.visibility = ''; });
+      const anim = c.animate([{ transform: 'translate(' + (a[0] - b[0]) + 'px,' + (a[1] - b[1]) + 'px) scale(' + a[2] / b[2] + ',' + a[3] / b[3] + ')' }, { transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.4,0,.2,1)' });
+      const limpar = () => {
+        if (!limparClones.delete(limpar)) return;
+        anim.cancel(); c.remove(); o.style.visibility = n.style.visibility = '';
+      };
+      limparClones.add(limpar);
+      anim.finished.then(limpar, limpar);
     });
   }
   function ir(i, opt) {
+    interromper();
     opt = opt || {};
     i = Math.max(0, Math.min(total - 1, i)); const ss = secs(), de = atual;
     const sec = ss[i];
+    ss.forEach((s,j) => { s.inert = i !== j; });
     if (sec && sec.hasAttribute('data-etapas')) esconder(Array.from(sec.querySelectorAll('[data-etapa]')), !(FINAL || opt.fim));
     const ps = movendo() && !REDUZ && Math.abs(i - de) === 1 ? pares(ss[de], sec) : [];
     atual = i;
@@ -796,14 +826,15 @@
 
   // contagem de números (estado final já está no HTML)
   function contar(sec) {
-    if (FINAL || !doc.classList.contains('sk-mov')) return;
+    if (!movendo() || D.modo === 'studio') return;
+    const token = geracao;
     sec.querySelectorAll('[data-conta]').forEach((el) => {
       const alvo = el.dataset.conta; const m = String(alvo).match(/^([^\d]*)([\d.,]+)(.*)$/); if (!m) return;
       const num = parseFloat(m[2].replace(/\./g, '').replace(',', '.')); if (!isFinite(num)) return;
       const casas = (m[2].split(',')[1] || '').length, unidade = el.querySelector('small') ? el.querySelector('small').outerHTML : '';
       const fmt = (v) => m[1] + v.toLocaleString(doc.lang, { minimumFractionDigits: casas, maximumFractionDigits: casas }) + m[3];
       const t0 = performance.now(), dur = 1400;
-      const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 4); el.innerHTML = esc(fmt(num * e)) + unidade; if (k < 1) requestAnimationFrame(step); else el.innerHTML = esc(alvo) + unidade; };
+      const step = (t) => { if (token !== geracao || !movendo()) { el.innerHTML = esc(alvo) + unidade; return; } const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 4); el.innerHTML = esc(fmt(num * e)) + unidade; if (k < 1) requestAnimationFrame(step); else el.innerHTML = esc(alvo) + unidade; };
       requestAnimationFrame(step);
     });
   }
@@ -849,6 +880,7 @@
   }
   function grade() {
     const on = document.body.classList.toggle('sk-grade');
+    secs().forEach((s,j) => { s.inert = !on && j !== atual; });
     if (on) { palco.style.transform = 'none'; secs()[atual].scrollIntoView({ block: 'center' }); } else escalar();
   }
 
@@ -893,7 +925,9 @@
 
   let digitos = '', tmDig = 0;
   function tela(cor) { const el = document.getElementById('sk-tela'), on = el.dataset.cor !== cor; el.dataset.cor = on ? cor : ''; el.classList.toggle('sk-ver', on); }
+  const controle = el => el?.closest?.('button,a,input,select,textarea,summary,[contenteditable],[role="slider"],[data-controle]');
   function teclas(e) {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || controle(e.target)) return;
     const k = e.key;
     if (/^[0-9]$/.test(k)) { digitos += k; clearTimeout(tmDig); tmDig = setTimeout(() => { digitos = ''; }, 3000); return; } // número + Enter salta
     if (k === 'Enter' && digitos) { e.preventDefault(); const n = +digitos; digitos = ''; if (n > 0) ir(n - 1); return; }
@@ -925,6 +959,7 @@
       const lh = parseFloat(getComputedStyle(el).lineHeight) || 1, n = el.textContent.length;
       if (el.offsetHeight > 0 && el.offsetHeight / lh < 1.5) { el.dataset.a = 'datilografa'; el.style.setProperty('--passos', n); el.style.setProperty('--dur', Math.min(1.4, n * 0.05).toFixed(2) + 's'); }
     });
+    preferencia();
     const h = parseInt((location.hash || '#1').slice(1), 10);
     ir(isFinite(h) && h > 0 ? h - 1 : 0, { semHash: true });
     // com movimento reduzido no sistema, o CSS deixa só a opacidade
@@ -933,20 +968,40 @@
     window.addEventListener('resize', escalar);
     document.addEventListener('keydown', teclas);
     palco.addEventListener('click', (e) => {
+      const botao = e.target.closest('button[data-passo]');
+      if (botao && !FINAL && !document.body.classList.contains('sk-grade')) {
+        const passo = Number(botao.dataset.passo);
+        if (Number.isInteger(passo) && passo >= 0 && passo < estados(atual)) estado(atual, passo);
+        return;
+      }
+      if (controle(e.target)) return;
       if (document.body.classList.contains('sk-grade')) { const s = e.target.closest('.sk-slide'); if (s) { ir(+s.dataset.i); grade(); } return; }
       if (e.clientX > window.innerWidth * 0.3) proximo(); else anterior();
     });
-    let x0 = null; window.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+    let x0 = null; window.addEventListener('touchstart', (e) => { x0 = controle(e.target) ? null : e.touches[0].clientX; }, { passive: true });
     window.addEventListener('touchend', (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) (dx < 0 ? proximo : anterior)(); x0 = null; });
     if (canal) canal.onmessage = (e) => { if (e.data.tipo === 'tecla') teclas({ key: e.data.k, preventDefault() {} }); else if (e.data.tipo === 'quem') canal.postMessage({ tipo: 'ir', i: atual }); };
     const laser = document.getElementById('sk-laser');
     let tm; window.addEventListener('mousemove', (e) => { laser.style.transform = 'translate(' + e.clientX + 'px,' + e.clientY + 'px)'; doc.classList.remove('sk-sem-cursor'); clearTimeout(tm); tm = setTimeout(() => doc.classList.add('sk-sem-cursor'), 2500); });
     window.SK.pronto = true;
   }
+  function estados(i) {
+    const s = secs()[i];
+    if (!s) throw new RangeError('Slide inexistente');
+    return s.hasAttribute('data-etapas') ? grupos(s, '[data-etapa]').length + 1 : 1;
+  }
+  function estado(i, passo) {
+    if (!Number.isInteger(i) || !Number.isInteger(passo) || passo < 0 || passo >= estados(i))
+      throw new RangeError('Estado inexistente');
+    if (atual !== i) ir(i, { semHash: true, fim: true });
+    else { interromper(); trocar(secs(), i); }
+    grupos(secs()[i], '[data-etapa]').forEach((els,j) => esconder(els,j >= passo));
+  }
   window.SK = {
+    estados, estado,
     total: total, pronto: false,
     ir: (i) => ir(i, { semHash: true, fim: true }),
-    final: (on) => { FINAL = !!on; doc.classList.toggle('sk-mov', !on); doc.classList.toggle('sk-final', !!on); secs().forEach((s) => esconder(Array.from(s.querySelectorAll('[data-etapa]')), !on && s.classList.contains('sk-ativo'))); },
+    final: (on) => { interromper(); trocar(secs(), atual); FINAL = !!on; doc.classList.toggle('sk-mov', !on); doc.classList.toggle('sk-final', !!on); secs().forEach((s) => esconder(Array.from(s.querySelectorAll('[data-etapa]')), !on && s.classList.contains('sk-ativo'))); },
     info: () => Array.from(secs()).map((s) => ({ i: +s.dataset.i, layout: s.dataset.layout, secao: +s.dataset.secao, transborda: s.dataset.transborda === '1', corpo: +s.dataset.c, titulo_px: +s.dataset.t,
       imagens: s.querySelectorAll('figure.sk-fig img').length, arte: s.querySelectorAll('.sk-arte-box').length, grafico: !!SLIDES[+s.dataset.i].grafico, diagrama: !!SLIDES[+s.dataset.i].diagrama })),
     reajustar: () => secs().forEach(caber),

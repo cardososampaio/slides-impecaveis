@@ -6,7 +6,7 @@ Três caminhos de aprovação, do mais comum ao mais exigente.
                Registro: python3 scripts/trava.py PROJETO --automatico  (o fazer.py faz isso sozinho)
   agente       um avaliador com visão comprovada (scripts/teste_visao.py) olhou as folhas de contato
                em contexto separado e listou os defeitos. Sem defeito, aprova. Com defeito, o deck é
-               corrigido uma vez e sai pelo caminho automático, com a nota de que houve revisão.
+               corrigido e revisto novamente antes da entrega.
                Registro: python3 scripts/trava.py PROJETO --registrar --tipo agente --avaliador "nome" \
                          --contexto-separado --defeitos revisao/defeitos.json
   pessoa       a própria pessoa aprovou pelo painel (scripts/revisao.py) ou na conversa.
@@ -19,7 +19,7 @@ No caminho da pessoa, libera somente quando TODAS as condições valem para a ve
   1. a verificação automática foi feita sobre esta versão (mesmo hash) e passou em tudo;
   2. existe revisao/parecer.json para esta versão;
   3. em cada slide o avaliador confirmou: fontes grandes e legíveis em todo o slide,
-     tela inteira ocupada, nada cortado ou sem contraste, visual pertinente;
+     espaço bem usado, nada cortado ou sem contraste, visual pertinente;
   4. as condições gerais (argumento nos títulos, variação, conteúdo real, movimento visto) foram confirmadas;
   5. o avaliador está identificado. Se for um agente, ele trabalhou em contexto separado
      de quem construiu o deck (sem isso o parecer é DEGRADADO e não libera);
@@ -105,8 +105,11 @@ def checar(proj: Path):
     html = proj / "dist" / build.get("arquivo", "")
     if not html.is_file():
         return False, [f"o HTML {build.get('arquivo')} não está em dist/. Construa de novo."]
-    if hashlib.sha256(html.read_bytes()).hexdigest()[:16] != build["hash"]:
+    real = hashlib.sha256(html.read_bytes()).hexdigest()
+    if build["hash"] not in (real, real[:16]):
         motivos.append("o HTML em dist/ foi alterado depois de construído. Nunca edite o HTML. Edite deck.json e construa de novo.")
+    if build.get("fonte_sha256") and hashlib.sha256((proj / "deck.json").read_bytes()).hexdigest() != build["fonte_sha256"]:
+        motivos.append("deck.json mudou. Reconstrua e verifique.")
     if build.get("rascunho"):
         motivos.append("o HTML atual foi construído com --rascunho. Construa sem a opção e verifique de novo.")
     rp = proj / "verificacao" / "relatorio.json"
@@ -115,6 +118,8 @@ def checar(proj: Path):
     rel = json.loads(rp.read_text(encoding="utf8"))
     if rel.get("hash") != build["hash"]:
         motivos.append("a verificação é de outra versão do deck. Rode scripts/verificar.py de novo.")
+    if rel.get("parcial") or (rel.get("deck") or {}).get("offline_testado") is False:
+        motivos.append("Falta verificação completa offline.")
     frouxos = medir.limites_frouxos(rel.get("limites") or {})
     if frouxos:
         motivos.append("a verificação usou limites mais frouxos que os da skill: " + ", ".join(frouxos) + ".")
@@ -130,6 +135,8 @@ def checar(proj: Path):
         motivos.append("o parecer é de outra versão do deck. Qualquer mudança exige nova avaliação.")
     av = par.get("avaliador") or {}
     if av.get("tipo") == "automatico":
+        if build.get("qualidade") == "maximo":
+            motivos.append("Qualidade máxima exige revisão visual independente.")
         if par.get("hash") != build["hash"]:
             motivos.append("a aprovação automática é de outra versão do deck. Rode scripts/fazer.py de novo.")
         if not par.get("aprovado"):
@@ -137,7 +144,7 @@ def checar(proj: Path):
         return not motivos, motivos
     if av.get("tipo") == "agente":
         if par.get("hash") != build["hash"]:
-            motivos.append("o parecer do avaliador é de outra versão do deck. Rode scripts/fazer.py, que registra a correção.")
+            motivos.append("o parecer do avaliador é de outra versão do deck. Rode scripts/fazer.py, e solicite nova inspeção.")
         if par.get("visao") != "com_visao":
             motivos.append("avaliador agente sem visão comprovada (scripts/teste_visao.py). Use o caminho automático.")
         if not av.get("contexto_separado"):
@@ -216,6 +223,9 @@ def parecer_atual(proj: Path):
 def registrar_automatico(proj: Path, nota=""):
     """Aprovação pelas verificações automáticas. Diz com franqueza se houve ou não revisão visual."""
     build, rel = _base(proj)
+    anterior = parecer_atual(proj)
+    if build.get("qualidade") == "maximo" or (anterior and not anterior.get("aprovado")):
+        raise SystemExit("ERRO revisão independente pendente.")
     if not rel.get("automatico_ok"):
         raise SystemExit("ERRO a verificação automática não passou. Corrija antes de aprovar.")
     _gravar(proj, {"hash": build["hash"], "arquivo": build["arquivo"], "data": datetime.now(timezone.utc).isoformat(),
@@ -234,10 +244,20 @@ def registrar_agente(proj: Path, avaliador, defeitos_arq, separado):
         raise SystemExit("ERRO o avaliador não passou no teste de visão (scripts/teste_visao.py). Sem visão não há avaliação visual. "
                          "Siga pelo caminho automático (scripts/fazer.py).")
     bruto = json.loads(Path(defeitos_arq).read_text(encoding="utf8")) if defeitos_arq else {"defeitos": []}
-    defs = bruto.get("defeitos", bruto) if isinstance(bruto, dict) else bruto
+    if build.get("modo") in ("classic", "studio"):
+        if not isinstance(bruto, dict) or bruto.get("hash") != build["hash"]:
+            raise SystemExit("ERRO inclua o hash de dist/build.json no parecer da versão examinada.")
+        if build.get("qualidade") == "maximo":
+            esperados = list(range(1,build["slides"]+1))
+            if bruto.get("vistos") != esperados:
+                raise SystemExit("ERRO informe a lista ordenada dos slides examinados em vistos.")
+    defs = bruto.get("defeitos") if isinstance(bruto, dict) else bruto
+    if not isinstance(defs,list) or any(not isinstance(d,dict) or not d.get("slide") for d in defs):
+        raise SystemExit("ERRO lista de defeitos inválida.")
     defs = [d for d in (defs or []) if isinstance(d, dict) and d.get("slide")]
     _gravar(proj, {"hash": build["hash"], "arquivo": build["arquivo"], "data": datetime.now(timezone.utc).isoformat(),
                    "avaliador": {"nome": avaliador, "tipo": "agente", "contexto_separado": separado},
+                   "vistos": bruto.get("vistos",[]) if isinstance(bruto,dict) else [],
                    "visao": vis, "defeitos": defs, "automatico_ok": rel.get("automatico_ok"),
                    "aprovado": not defs and bool(rel.get("automatico_ok")) and separado})
 

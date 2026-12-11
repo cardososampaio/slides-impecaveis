@@ -25,10 +25,10 @@ SKILL = Path(__file__).resolve().parents[1]
 RUNTIME = SKILL / "templates" / "runtime"
 
 # ---------------------------------------------------------------- campos
-_EXTRA_SLIDE = {"layout", "apendice", "cortavel", "minutos", "notas", "etapas", "intensidade", "transicao", "morph",
+_EXTRA_SLIDE = {"intencao", "relacao", "ancora", "vazio_intencional", "layout", "apendice", "cortavel", "minutos", "notas", "etapas", "intensidade", "transicao", "morph",
                 "foco_imagem", "legendas", "fontes_notas", "fonte", "fonte_visivel", "rascunho_layout", "destaques",
                 "destaque", "tmax", "tmin", "cmax", "cmin", "cteto", "tteto", "porque"}
-_EXTRA_DECK = {"titulo", "autor", "instituicao", "data", "idioma", "tema", "paleta", "estilo", "ajustes_tema", "contrato",
+_EXTRA_DECK = {"modo", "qualidade", "formatos", "movimento", "direcao", "titulo", "autor", "instituicao", "data", "idioma", "tema", "paleta", "estilo", "ajustes_tema", "contrato",
                "secoes", "slides", "imagens", "slug", "modo_texto", "creditos", "creditos_extra", "legendas_nas_imagens",
                "fontes_no_slide", "pisos", "arte_tema", "transicao", "intensidade", "limites", "capa", "estilo_texto",
                "perfil", "duracao", "publico", "$schema", "_comentario"}
