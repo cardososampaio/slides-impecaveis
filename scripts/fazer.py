@@ -134,7 +134,7 @@ def exportar(proj: Path, rascunho=False, so_pdf=False):
     scripts = ("exportar_pdf.py",) if so_pdf else ("exportar_pdf.py", "exportar_pptx.py")
     fs = politicas.formatos(json.loads((proj / "deck.json").read_text(encoding="utf8")))
     for script in scripts:
-        if script.removeprefix("exportar_").removesuffix(".py") not in fs:
+        if Path(script).stem.removeprefix("exportar_") not in fs:
             continue
         rc, out = rodar(script, proj, *extra)
         ok = [ln for ln in out.splitlines() if ln.startswith("OK ")]
@@ -151,7 +151,7 @@ def main():
     ap.add_argument("projeto")
     ap.add_argument("--rapido", action="store_true", help="rascunho rápido: sem avaliador, sem PPTX, sem folhas/marcas/offline")
     ap.add_argument("--final", action="store_true", help="portão completo (padrão; vence --rapido se os dois forem passados)")
-    ap.add_argument("--sem-avaliador", action="store_true", help="aprova pelo caminho automático mesmo com visão")
+    ap.add_argument("--sem-avaliador", action="store_true", help="dispensa revisão opcional, exceto após reprovação ou no nível máximo")
     ap.add_argument("--sem-exportar", action="store_true")
     a = ap.parse_args()
     rapido = bool(a.rapido and not a.final)
@@ -211,7 +211,7 @@ def main():
                 for ln in linhas_exp:
                     print(ln)
                 print("Entregue o HTML e as exportações com a tarja RASCUNHO e diga à pessoa quais problemas ficaram.")
-            else:
+            elif origem == "construcao":
                 print("O deck não constrói. Diga à pessoa quais erros ficaram.")
             return sair(6, "limite de rodadas")
         print(f"CORRIJA (rodada {st['falhas']} de {MAX_RODADAS}). Mude só os slides citados, sem reler o deck inteiro.")

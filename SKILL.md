@@ -1,12 +1,12 @@
 ---
 name: slides-impecaveis
-version: 2.0.0
-description: Cria apresentações impecáveis em HTML (arquivo único, offline, 16x9, animado) e as converte para PDF e PPTX, com fontes grandes em todo o slide, tela inteira ocupada, imagens reais e variação de layout, conferidas por verificações automáticas e, quando o modelo enxerga imagens, por um avaliador visual. Funciona sem intervenção humana. Use quando pedirem slides, apresentação, aula, palestra, deck, banca, keynote, "slides bonitos", ou conversão de deck HTML para PDF ou PowerPoint. Funciona no Cowork, no Claude Code e em qualquer agente que rode Python. v2.0: verificação incremental com cache por slide, modo rascunho rápido (--rapido), CLI de um slide por vez (scripts/deck.py) e telemetria de tempo em dist/tempo.json.
+version: 3.0.0
+description: Cria apresentações, slides, aulas, palestras, bancas e keynotes offline em HTML 16x9. Classic gera também PDF e PowerPoint híbrido com texto editável. Studio permite cenas HTML e SVG personalizadas, animações por etapas e controles. Inclui piloto visual comparativo, fontes e imagens verificáveis, revisão e exportação opcional.
 ---
 
 # slides-impecaveis
 
-Transforma um conteúdo (texto com slides separados por `&&&`, artigo, roteiro ou pedido) em um HTML de arquivo único, offline e animado, e dele tira um PDF e um PPTX com texto editável. O padrão é o **modo automático**, que entrega sem pedir nada à pessoa. As regras de qualidade estão nos scripts, e não na sua memória, então siga o que eles imprimem.
+Use Classic para aulas, pesquisa e entregas editáveis. Escolha Studio para pedidos de HTML autônomo, animação narrativa ou interação. Respeite o formato solicitado. Leia `references/15-classic-studio.md` para o piloto, estados, formatos, preferências e exemplos. Este guia substitui recomendações antigas de ocupação, contagem de layouts e aprovação após correção nos modos novos.
 
 > Diretiva do autor. "use sua capacidade máxima de criação, deixando o HTML no mais alto nível de apresentacao possivel, como movimentos, artes, desing e animações perfeitas dentro do tema. Busque somente informacoes reais, imagens e tudo que for pertinente para uma apresentacao impecável"
 
@@ -15,44 +15,38 @@ Ambição visual máxima e nada inventado. As regras abaixo fazem as duas coisas
 ## Regras inegociáveis
 
 1. **Fontes grandes.** No palco de 1920x1080, nada abaixo de 28 px, corpo a partir de 44 px, título a partir de 64 px. Tabela canônica dos pisos em `references/07-legibilidade-e-ocupacao.md`. O motor ajusta sem descer do piso. Se não couber, corte texto ou divida o slide.
-2. **Tela ocupada.** No máximo 33% de área vazia e nenhum vazio contínuo acima de 16%, medidos na captura.
+2. **Espaço.** Use margens e áreas livres para organizar o olhar. Confira se o vazio é deliberado e se nenhum objeto sumiu. Os tetos de 33% e 16% só bloqueiam no legado.
 3. **Só informação real.** Número e afirmação de terceiros com `fonte` no slide. Imagem com origem, licença e crédito no `.webp.json`. Nada de dado, citação, autor, lei, data ou imagem inventados.
-4. **Imagem pertinente ou nenhuma.** Foto só quando o slide fala de algo concreto (lugar, pessoa, documento, objeto, época). Ideia abstrata (número, risco, custo, método) vira `numero`, gráfico, diagrama ou a arte do tema. A mesma obra aparece em no máximo dois slides.
+4. **Imagem pertinente ou nenhuma.** Foto só quando o slide fala de algo concreto (lugar, pessoa, documento, objeto, época). Ideia abstrata (número, risco, custo, método) vira `numero`, gráfico, diagrama ou a arte do tema. Evite repetir a obra. Para continuidade, prefira etapas no mesmo slide.
 5. **Sem texto dentro da imagem.** Nada de captura de tela, figura de livro, anúncio, ficha ou diagrama pronto em imagem. Refaça como `grafico`, `diagrama`, `tabela` ou texto. A exceção é o documento que é o próprio assunto (folha de rosto, mapa histórico), marcado `"documento": true`.
-6. **Sem texto sobre a imagem.** Sem legenda e sem linha de fonte na tela, salvo pedido da pessoa. Referência curta entra no texto, como "(Riker, 1964)".
-7. **Variação.** Nunca três layouts iguais seguidos. Deck de 20 slides usa pelo menos 10 layouts.
+6. **Prefira texto em área própria.** Sem legenda e sem linha de fonte na tela, salvo pedido da pessoa. Referência curta entra no texto, como "(Riker, 1964)".
+7. **Ritmo.** Preserve grade, escala e posição em comparações e retomadas. Varie a composição quando muda a função do slide. Repetição e contagem de layouts só bloqueiam no legado.
 8. **Sem clichês e sem enfeites.** Nada de robô, cérebro, circuito, holograma, lâmpada, "IA" como imagem, foto de banco, rótulo pequeno acima do título, degradê no texto, emoji, número de slide na tela, quique.
-9. **Densidade.** De 3 a 4 itens por slide e de 20 a 30 slides, salvo pedido diferente. Títulos são afirmações.
+9. **Densidade.** Ajuste o número de telas ao tempo e à tarefa. Uma pergunta ou um único gráfico pode ocupar a tela. Evite cortar uma ressalva para caber.
 10. **Nunca edite o HTML gerado.** Edite `deck.json` e rode de novo.
 11. **Ninguém se aprova.** A aprovação vem das verificações automáticas, de um avaliador com visão comprovada em contexto separado ou da própria pessoa. Diga sempre qual dos três aprovou.
 
 ## Modo automático (padrão)
 
-1. **Projeto.** `python3 scripts/novo_projeto.py PROJETO [--texto ORIGEM] [--verbatim] [--perfil aula|congresso|banca|palestra|gestores]`. Com texto de origem, o script extrai tudo para `texto_origem.json`.
+1. **Projeto.** `python3 scripts/novo_projeto.py PROJETO [--modo classic|studio|legado] [--qualidade rapido|profissional|maximo] [--texto ORIGEM] [--verbatim] [--perfil aula|congresso|banca|palestra|gestores]`. Com texto de origem, o script extrai tudo para `texto_origem.json`.
 2. **Teste de visão, uma vez.** `python3 scripts/teste_visao.py PROJETO`. Abra a imagem e responda com `--resposta "N PALAVRA"`. Se você não consegue ver imagens, rode `--sem-visao` e não adivinhe. O resultado decide se as imagens serão escolhidas olhando ou pelos metadados e se haverá avaliador visual.
-3. **Roteiro no deck.** Leia a fonte uma vez. Escreva no `deck.json` o contrato (perfil, público, sala, duração, objetivo, mundo) e todos os slides, cada um com layout escolhido pela tabela abaixo. Deixe `"tema": "auto"`, salvo pedido da pessoa. O tema sai do contrato, sem amostra.
+3. **Direção antes do lote.** Defina o contrato e consulte `python3 scripts/direcao.py PROJETO`. Leia `agents/diretor-de-arte.md`. Identifique o que a plateia precisa perceber e qual interpretação errada evitar. Escolha a relação antes do layout. No nível máximo ou em direção inédita, faça duas composições do trecho mais difícil com conteúdo real. Compare com `scripts/direcao.py PROJETO --alternativa PROJETO/alternativa.json --inicio 1`. Examine as capturas, registre a escolha e aplique-a ao deck principal. Se o piloto for inviável, declare a limitação. Preserve temas ou modelos explícitos. Sem preferência, use tema auto.
 4. **Imagens.** `python3 scripts/imagens.py buscar loc "objeto concreto"` (também `met`, `nasa`, `ia`, `commons`, `openverse`), depois `baixar` e `tratar --proporcao 16:9`. Com visão, gere a folha com `olhar` e escolha olhando. Sem visão, escolha pelo título e pela descrição do acervo, prefira de 6 a 10 fotos boas a 20 duvidosas, e escreva um `alt` que diga quem ou o que aparece. Retrato de pessoa nunca vai para faixa estreita.
-5. **Um comando.** `python3 scripts/fazer.py PROJETO`. Ele constrói, verifica, aprova e exporta, e imprime só o que exige ação. Para ver o deck rápido antes do portão completo, `python3 scripts/fazer.py PROJETO --rapido`: entrega o HTML e um PDF com tarja RASCUNHO, sem avaliador visual e sem PPTX. O `--rapido` não é aprovação final; rode `fazer.py PROJETO` depois.
+5. **Construção.** Rode `python3 scripts/fazer.py PROJETO`. Para rascunho use `--rapido` e depois `--final`. Studio gera HTML offline sem exigir PowerPoint. Revise os estados em movimento antes da entrega.
 
 | Saída do fazer.py | O que fazer |
 |---|---|
-| 0, PASSOU | Entregue HTML, PDF e PPTX. Diga qual caminho aprovou e quantos avisos ficaram |
+| 0, PASSOU | Confira se é rascunho. Entregue os formatos gerados nesta rodada e informe quem revisou, avisos e limitações |
 | 1, CORRIJA | Mude só os slides citados, com edições pequenas no `deck.json`, e rode de novo |
-| 5, chame o avaliador | Sessão com visão. Abra um subagente com `agents/avaliador-humano.md` e o caminho do projeto, nada mais. Depois rode `fazer.py` de novo |
-| 4, defeitos do avaliador | Corrija os slides apontados e rode `fazer.py`. A correção sai aprovada com a nota de que houve revisão |
+| 5, chame o avaliador | Peça nova inspeção independente com `agents/avaliador-humano.md`. Sem avaliador disponível, informe revisão pendente. Não simule aprovação |
+| 4, defeitos do avaliador | Corrija e rode novamente. A mudança de versão exige nova revisão |
 | 6, limite de rodadas | Pare. Entregue o rascunho e liste à pessoa o que ficou |
 
-O `fazer.py` permite três rodadas com erro (a primeira e duas correções). Avisos não bloqueiam e não pedem correção.
+O `fazer.py` permite três rodadas com erro (a primeira e duas correções). Examine os avisos de composição antes da entrega.
 
-### Para gastar menos
+### Revisão e custo
 
-- Não leia as referências de antemão. Abra uma só quando um erro apontar para ela.
-- Não releia nem imprima o `deck.json` inteiro. Para corrigir, use `scripts/deck.py`: `deck.py PROJETO slide 12` mostra só o slide 12, `deck.py PROJETO set 12 --campo titulo --valor "..."` edita só um campo. O `fazer.py` já diz qual slide corrigir.
-- Nunca abra `verificacao/relatorio.json`, `verificacao/relatorio.md`, os scripts Python nem as capturas `verificacao/slides/sNNN.png` para depurar. A saída curta do `fazer.py` é a única fonte de correções. Se um script falhar, ele imprime o arquivo e o motivo; não leia o script inteiro.
-- Não abra slide por slide. Olhe só as folhas de contato em `verificacao/folhas/`, e só quando um aviso ou um defeito apontar para um slide.
-- Não escreva scripts auxiliares, não rode verificação por lote e não gere painel. O `fazer.py` já faz o necessário.
-- Não use `amostra_temas.py`, `revisao.py` nem o diretor de arte no modo automático. Eles servem ao modo acompanhado.
-- Relato final em poucas linhas. O tempo de cada etapa fica em `dist/tempo.json`.
+Use `scripts/deck.py PROJETO slide 12` para consultar um slide e `scripts/deck.py PROJETO set 12 --campo titulo --valor "Texto"` para correções localizadas. No rascunho, priorize as mensagens curtas. Nos demais níveis, abra folhas de contato, relatórios e imagens em tamanho real. Veja todos os quadros finais no nível máximo. No Studio, veja também as transições, a volta, o movimento reduzido e as etapas manuais em `verificacao/estados`. Confira a fidelidade do texto e das fontes de informação. A aprovação técnica não atesta a qualidade estética.
 
 ## Modo acompanhado (quando a pessoa quer decidir)
 
@@ -97,8 +91,8 @@ Avulsos, para o modo acompanhado ou para depurar. `construir.py`, `verificar.py 
 
 ## Agentes auxiliares
 
-- `agents/avaliador-humano.md`. Avaliador visual em contexto separado. Faz o teste de visão, olha só as folhas de contato e lista defeitos. Sem visão, encerra na hora.
-- `agents/diretor-de-arte.md` e `agents/revisor-de-texto.md`. Consultivos, para o modo acompanhado.
+- `agents/avaliador-humano.md`. Avaliador visual independente. Registra achados ligados ao hash e reexamina correções.
+- `agents/diretor-de-arte.md` orienta o piloto e o acabamento. `agents/revisor-de-texto.md` confere fidelidade.
 
 ## Onde ler mais
 

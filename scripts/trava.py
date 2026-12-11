@@ -6,7 +6,7 @@ Três caminhos de aprovação, do mais comum ao mais exigente.
                Registro: python3 scripts/trava.py PROJETO --automatico  (o fazer.py faz isso sozinho)
   agente       um avaliador com visão comprovada (scripts/teste_visao.py) olhou as folhas de contato
                em contexto separado e listou os defeitos. Sem defeito, aprova. Com defeito, o deck é
-               corrigido uma vez e sai pelo caminho automático, com a nota de que houve revisão.
+               corrigido e revisto novamente antes da entrega.
                Registro: python3 scripts/trava.py PROJETO --registrar --tipo agente --avaliador "nome" \
                          --contexto-separado --defeitos revisao/defeitos.json
   pessoa       a própria pessoa aprovou pelo painel (scripts/revisao.py) ou na conversa.
@@ -19,7 +19,7 @@ No caminho da pessoa, libera somente quando TODAS as condições valem para a ve
   1. a verificação automática foi feita sobre esta versão (mesmo hash) e passou em tudo;
   2. existe revisao/parecer.json para esta versão;
   3. em cada slide o avaliador confirmou: fontes grandes e legíveis em todo o slide,
-     tela inteira ocupada, nada cortado ou sem contraste, visual pertinente;
+     espaço bem usado, nada cortado ou sem contraste, visual pertinente;
   4. as condições gerais (argumento nos títulos, variação, conteúdo real, movimento visto) foram confirmadas;
   5. o avaliador está identificado. Se for um agente, ele trabalhou em contexto separado
      de quem construiu o deck (sem isso o parecer é DEGRADADO e não libera);
@@ -144,7 +144,7 @@ def checar(proj: Path):
         return not motivos, motivos
     if av.get("tipo") == "agente":
         if par.get("hash") != build["hash"]:
-            motivos.append("o parecer do avaliador é de outra versão do deck. Rode scripts/fazer.py, que registra a correção.")
+            motivos.append("o parecer do avaliador é de outra versão do deck. Rode scripts/fazer.py, e solicite nova inspeção.")
         if par.get("visao") != "com_visao":
             motivos.append("avaliador agente sem visão comprovada (scripts/teste_visao.py). Use o caminho automático.")
         if not av.get("contexto_separado"):

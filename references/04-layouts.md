@@ -1,5 +1,7 @@
 # 04. Layouts e o formato do `deck.json`
 
+Para os campos de autoria, formatos, qualidade, intenção, piloto e etapas interativas consulte [Classic e Studio](15-classic-studio.md). As regras antigas de repetição e ocupação se aplicam ao legado.
+
 `deck.json` é o único arquivo que você edita. O HTML é gerado a partir dele por `scripts/construir.py`. Exemplo completo em `exemplos/federalismo/deck.json` e catálogo com todos os layouts em `exemplos/catalogo-layouts/deck.json`.
 
 ## Escolher o layout

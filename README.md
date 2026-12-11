@@ -1,5 +1,14 @@
 # slides-impecaveis
 
+**Versão 3.0.0** · [Guia de Classic e Studio](references/15-classic-studio.md)
+
+- **Classic** gera HTML, PDF e PowerPoint híbrido com texto editável.
+- **Studio** cria HTML offline com cenas personalizadas, SVG e etapas interativas. PDF e PPTX estáticos são opcionais.
+- **Legado** preserva as regras de composição de projetos anteriores sem o campo modo.
+
+Peça “Crie uma aula em Classic com PowerPoint editável” ou “Crie uma apresentação Studio em HTML offline e revele o diagrama por etapas”. Para comparar duas composições use [o piloto visual](references/15-classic-studio.md#comparar-antes-de-produzir-em-lote).
+
+
 > [!TIP]
 > ## Não entende nada de programação? [Comece pelo tutorial](#tutorial-para-iniciantes).
 > É um passo a passo para instalar a skill e pedir seus primeiros slides, sem abrir o terminal.
@@ -7,7 +16,7 @@
 > [!WARNING]
 > **Apresentação pronta não é sinônimo de apresentação conferida.** Confira nomes, datas, números, imagens e créditos antes de usar. Em órgãos públicos ou empresas, verifique antes as regras de uso de inteligência artificial e o que pode ser compartilhado. Nenhum resultado dispensa a conferência de uma pessoa.
 
-Você entrega um texto, um artigo ou só uma ideia. O agente de IA, usando esta skill, monta uma apresentação em um arquivo HTML que abre no navegador mesmo sem internet e entrega também um PDF para enviar ou imprimir e um PPTX para editar no PowerPoint.
+Você entrega um texto, um artigo ou só uma ideia. O agente de IA, usando esta skill, monta uma apresentação em um arquivo HTML que abre no navegador mesmo sem internet e, no Classic, também um PDF e um PPTX.
 
 A skill existe para que o resultado não dependa de o modelo estar "com vontade": as regras de letra grande, imagem com crédito e conferência automática ficam em scripts e no motor do deck, não só nas instruções. Ela funciona em agentes que leem skills e conseguem rodar Python, como Claude Code, Cowork, Codex, OpenCode e Gemini CLI (detalhes em `references/11-portabilidade.md`).
 
@@ -16,13 +25,13 @@ A skill existe para que o resultado não dependa de o modelo estar "com vontade"
 | Cuidado | Como aparece na prática |
 |---|---|
 | **Letra legível de longe** | Nada abaixo de 28 px; corpo a partir de 44 px e título a partir de 64 px numa tela de 1920×1080. Isso é medido no slide renderizado, não "de olho". |
-| **Slide aproveitado** | No máximo 33% de área vazia e nenhum espaço em branco contínuo acima de 16%. |
+| **Slide aproveitado** | A medição de áreas vazias orienta a revisão. Os limites numéricos antigos valem no legado. |
 | **Imagem de verdade** | Fotos vêm de acervos abertos (Library of Congress, Metropolitan Museum, NASA, Internet Archive, Wikimedia Commons), com origem, licença e crédito registrados. Nada de imagem inventada. |
 | **Dado com fonte** | Número e afirmação de terceiros aparecem com fonte no slide. |
-| **Variedade** | Vinte layouts e um modo livre, sem repetir o mesmo layout três vezes seguidas. |
+| **Variedade** | Layouts prontos e composição livre. Repetições podem manter uma comparação alinhada. |
 | **Conferência antes de entregar** | Checa fonte, encaixe, contraste e ocupação; pega texto dentro de imagem, obra repetida, título encostado e retrato cortado. |
-| **Revisão visual quando há olhos** | Se o modelo enxerga imagens, um avaliador em contexto separado olha as folhas de contato. Se não enxerga, o registro diz que não houve revisão visual — e você pode avaliar pelo painel. |
-| **Funciona sozinha** | Um comando constrói, confere, corrige (até três rodadas) e exporta. |
+| **Revisão visual quando há olhos** | Se o modelo enxerga imagens, um avaliador em contexto separado examina a sequência e as capturas. Se não enxerga, o registro diz que não houve revisão visual — e você pode avaliar pelo painel. |
+| **Funciona sozinha** | O agente constrói, confere e corrige. Uma reprovação visual exige nova avaliação. |
 
 ## O que você recebe
 

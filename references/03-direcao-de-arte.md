@@ -40,7 +40,7 @@ Dezessete temas, todos com índice em `templates/temas.json` (fontes, arte, tom,
 
 Tinta sobre fundo, papel e cada campo passa de 4,5 para 1. Citações saem em redondo. `porcelana` é a variação sem creme e tem outra capa, com a imagem sangrando nos 60% de cima e título e subtítulo numa faixa embaixo. `civico` foi pensado para gestores públicos. `noturno`, `lousa`, `velino` e `ardosia` são escuros e pedem sala com pouca luz.
 
-Nunca escolha sozinho. `amostra_temas.py PROJETO` lê `contrato.perfil`, `contrato.mundo`, o público e a sala, sugere três temas (um seguro, um ousado e um curinga) e gera a folha com três slides do próprio deck em cada um. `--temas a,b,c` mostra outros e `--todos` mostra todos, em folhas de seis temas (`temas_1.jpg`, `temas_2.jpg`). Mostre à pessoa e espere a escolha.
+Em modo automático, use o piloto de references/15-classic-studio.md. Em modo acompanhado, apresente alternativas à pessoa. `amostra_temas.py PROJETO` lê `contrato.perfil`, `contrato.mundo`, o público e a sala, sugere três temas (um seguro, um ousado e um curinga) e gera a folha com três slides do próprio deck em cada um. `--temas a,b,c` mostra outros e `--todos` mostra todos, em folhas de seis temas (`temas_1.jpg`, `temas_2.jpg`). Mostre à pessoa e espere a escolha.
 
 ## Paletas e estilos
 
@@ -109,7 +109,7 @@ Pense o deck como uma sequência de cenas.
 4. Alterne o lado do texto (`lado` direita e esquerda) entre slides vizinhos do mesmo tipo.
 5. Perto do fim, uma `afirmacao` com a tese, depois `fechamento` e `referencias`.
 
-`construir.py` recusa três layouts iguais em sequência e `verificar.py` recusa slides vizinhos quase idênticos na captura. Variação mínima de 10 layouts num deck de 20 ou mais slides.
+Nos modos Classic e Studio, a repetição gera aviso e permite manter posições em comparações. No legado, `construir.py` recusa três layouts iguais em sequência e `verificar.py` recusa slides vizinhos quase idênticos na captura. Variação mínima de 10 layouts num deck de 20 ou mais slides.
 
 ## Tipografia
 

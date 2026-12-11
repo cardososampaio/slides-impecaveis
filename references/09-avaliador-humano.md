@@ -7,12 +7,12 @@ Nada sai como versão final sem uma aprovação registrada para a versão atual 
 | Caminho | Quando | Quem registra | Nota no registro |
 |---|---|---|---|
 | automático | padrão. Ninguém com visão vai olhar, ou o modelo não enxerga imagens | `fazer.py` (ou `trava.py --automatico`) | "aprovado pelas verificações automáticas, sem revisão visual" |
-| avaliador com visão | a sessão passou no teste de visão (`teste_visao.py`) | o subagente de `agents/avaliador-humano.md`, com a lista de defeitos | sem defeitos, aprovado. Com defeitos, uma correção e a nota "revisado por avaliador com visão" |
+| avaliador com visão | a sessão passou no teste de visão (`teste_visao.py`) | o subagente de `agents/avaliador-humano.md`, com a lista de defeitos | sem defeitos, aprovado. Com defeitos, corrigir e reavaliar |
 | pessoa | a pessoa quer olhar (modo acompanhado) | `trava.py --registrar --tipo pessoa`, pelo painel ou pela conversa | as palavras dela |
 
 O caminho da pessoa vence os outros. O avaliador agente só existe com visão comprovada. Um modelo que só lê texto não consegue acertar o teste de visão, cuja resposta é sorteada e guardada como hash lento. Sem visão, a avaliação visual é pulada, porque um parecer feito a partir do código da página descreve a página sem ter visto os defeitos. Foi o que aconteceu num teste com um modelo sem visão, que aprovou títulos encostados e um rosto cortado.
 
-O avaliador com visão olha só as folhas de contato e devolve no máximo dez defeitos concretos. Não escreve evidência slide a slide, para gastar pouco. O deck é corrigido uma vez e o `fazer.py` aprova a correção pelo caminho automático, sem chamar o avaliador de novo.
+O avaliador examina as capturas e o movimento. Em Classic e Studio, inclua o hash do build na lista de defeitos. Em qualidade máxima informe também todos os slides vistos. Qualidade máxima e reprovação anterior exigem revisão independente. Leia agents/avaliador-humano.md.
 
 Quem construiu o deck nunca se aprova. Silêncio, "depois eu vejo" ou "parece bom" sobre outra versão não contam.
 

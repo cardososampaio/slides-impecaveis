@@ -1,6 +1,6 @@
 # 07. Legibilidade e ocupação
 
-Duas exigências do pedido original são medidas em cada slide, no render real, e travam a entrega. Fontes grandes e legíveis em todo o slide. Tela inteira ocupada.
+Em Classic e Studio, mantenha os pisos de fonte e verifique o conteúdo visível. Os limites de vazio e extensão abaixo bloqueiam apenas no legado. Nos modos novos, avalie as áreas livres com base na intenção registrada e na sequência. Veja o guia 15.
 
 ## Unidade
 

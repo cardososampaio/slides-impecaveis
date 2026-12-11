@@ -54,3 +54,23 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     pres = Presentation(str(a/"dist/classic-federalismo.pptx"))
     assert len(pres.slides) == 1 and any(s.has_text_frame and s.text.strip() for s in pres.slides[0].shapes)
     assert (a/"dist/classic-federalismo.pdf").read_bytes().startswith(b"%PDF")
+
+    # Compatibilidade com o projeto antigo, sem escrever nas fontes originais.
+    import shutil
+    legado = Path(tmp)/"legado"
+    shutil.copytree(ROOT/"exemplos/federalismo", legado,
+                    ignore=shutil.ignore_patterns("dist","verificacao","revisao","brutas"))
+    rodar("fazer.py", legado, "--sem-avaliador", "--sem-exportar")
+    rel = json.loads((legado/"verificacao/relatorio.json").read_text())
+    assert len(rel["slides"]) == 19 and rel["automatico_ok"]
+    assert not rel["deck"]["variacao_diagnostica"]
+    rodar("verificar.py", legado, "--incremental", "--curto")
+    rel = json.loads((legado/"verificacao/relatorio.json").read_text())
+    assert len(rel["reaproveitados"]) == 19
+
+    # O pedido de máxima qualidade não pode ser aprovado por --sem-avaliador.
+    dados = json.loads((b/"deck.json").read_text())
+    dados["qualidade"] = "maximo"
+    (b/"deck.json").write_text(json.dumps(dados))
+    proc = subprocess.run([sys.executable, str(ROOT/"scripts/fazer.py"),str(b),"--sem-avaliador"])
+    assert proc.returncode == 5

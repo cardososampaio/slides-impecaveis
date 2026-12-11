@@ -1,3 +1,13 @@
+# Slides Impecáveis 3.0.0
+
+- Classic e Studio com políticas de composição, qualidade e formatos independentes.
+- Seletor sem exclusão de temas nos modos novos. Piloto comparativo, observação de referências e memória local opcional.
+- Navegação por estados, movimento reduzido, proteção de foco e capturas das etapas manuais de Studio.
+- Integridade com SHA-256 completo, revisão após reprovação e correção do cache entre rascunho e final.
+- Três exemplos, testes em Chromium e [guia de uso](references/15-classic-studio.md).
+
+Projetos sem modo continuam usando o seletor e as restrições de composição do legado. Pareceres anteriores devem ser renovados após reconstrução.
+
 # CHANGELOG — slides-impecaveis v2.0.0 (otimizada)
 
 Base: commit `0ddbe1d66ea7694d284fa7a77daa54638c4453ea` do repositório
