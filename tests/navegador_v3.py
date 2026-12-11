@@ -41,3 +41,16 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             assert not erros, erros
             pg.close()
     browser.close()
+    a, b = Path(tmp)/"classic-federalismo", Path(tmp)/"studio-federalismo"
+    rodar("direcao.py",a,"--alternativa",b/"deck.json","--memoria",Path(tmp)/"prefs")
+    assert (a/"revisao/piloto/comparacao.jpg").stat().st_size > 0
+    rodar("direcao.py",a,"--escolha","B","--motivo","bifurcação","--memoria",Path(tmp)/"prefs")
+    assert not (Path(tmp)/"prefs").exists()
+    rodar("fazer.py", b, "--rapido")
+    rodar("fazer.py", b, "--final", "--sem-avaliador")
+    rel = json.loads((b/"verificacao/relatorio.json").read_text())
+    assert rel["deck"]["offline_testado"] and rel["slides"][0]["estados_testados"] == 4
+    from pptx import Presentation
+    pres = Presentation(str(a/"dist/classic-federalismo.pptx"))
+    assert len(pres.slides) == 1 and any(s.has_text_frame and s.text.strip() for s in pres.slides[0].shapes)
+    assert (a/"dist/classic-federalismo.pdf").read_bytes().startswith(b"%PDF")

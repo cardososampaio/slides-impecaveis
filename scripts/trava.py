@@ -244,10 +244,20 @@ def registrar_agente(proj: Path, avaliador, defeitos_arq, separado):
         raise SystemExit("ERRO o avaliador não passou no teste de visão (scripts/teste_visao.py). Sem visão não há avaliação visual. "
                          "Siga pelo caminho automático (scripts/fazer.py).")
     bruto = json.loads(Path(defeitos_arq).read_text(encoding="utf8")) if defeitos_arq else {"defeitos": []}
-    defs = bruto.get("defeitos", bruto) if isinstance(bruto, dict) else bruto
+    if build.get("modo") in ("classic", "studio"):
+        if not isinstance(bruto, dict) or bruto.get("hash") != build["hash"]:
+            raise SystemExit("ERRO inclua o hash de dist/build.json no parecer da versão examinada.")
+        if build.get("qualidade") == "maximo":
+            esperados = list(range(1,build["slides"]+1))
+            if bruto.get("vistos") != esperados:
+                raise SystemExit("ERRO informe a lista ordenada dos slides examinados em vistos.")
+    defs = bruto.get("defeitos") if isinstance(bruto, dict) else bruto
+    if not isinstance(defs,list) or any(not isinstance(d,dict) or not d.get("slide") for d in defs):
+        raise SystemExit("ERRO lista de defeitos inválida.")
     defs = [d for d in (defs or []) if isinstance(d, dict) and d.get("slide")]
     _gravar(proj, {"hash": build["hash"], "arquivo": build["arquivo"], "data": datetime.now(timezone.utc).isoformat(),
                    "avaliador": {"nome": avaliador, "tipo": "agente", "contexto_separado": separado},
+                   "vistos": bruto.get("vistos",[]) if isinstance(bruto,dict) else [],
                    "visao": vis, "defeitos": defs, "automatico_ok": rel.get("automatico_ok"),
                    "aprovado": not defs and bool(rel.get("automatico_ok")) and separado})
 

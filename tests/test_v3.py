@@ -66,3 +66,41 @@ class Politicas(unittest.TestCase):
                 self.assertEqual(trava.checar(p)[0],ok)
             (p/"dist/a.html").write_bytes(b"outro")
             self.assertFalse(trava.checar(p)[0])
+
+    def test_extracao(self):
+        from pptx import Presentation
+        from pptx.util import Inches, Pt
+        import referencias_visuais as rv
+        with tempfile.TemporaryDirectory() as temp:
+            doc = Presentation()
+            slide = doc.slides.add_slide(doc.slide_layouts[6])
+            texto = slide.shapes.add_textbox(Inches(1), Inches(1), Inches(5), Inches(1))
+            run = texto.text_frame.paragraphs[0].add_run()
+            run.text = "Revisão"
+            run.font.name = "Arial"
+            run.font.size = Pt(32)
+            local = Path(temp)/"origem.pptx"
+            doc.save(local)
+            info = rv.pptx(local,(1,1))[0]
+            self.assertEqual(info["familias_explicitas"],["Arial"])
+            self.assertEqual(info["pontos_explicitos"],[32])
+            self.assertEqual(len(info["caixas_xywh"]),1)
+
+    def test_memoria(self):
+        import direcao
+        with tempfile.TemporaryDirectory() as temp:
+            p = Path(temp)
+            self.assertEqual(direcao.preferencias(p,"aula"),[])
+            (p/"preferencias.jsonl").write_text('{"perfil":"aula","escolha":"A"}\n')
+            self.assertEqual(direcao.preferencias(p,"aula")[0]["escolha"],"A")
+            self.assertEqual(direcao.preferencias(p,"banca"),[])
+
+    def test_estresse(self):
+        import copy
+        d = json.loads((ROOT/"exemplos/studio-autorizacao/deck.json").read_text(encoding="utf8"))
+        d["slides"] = [dict(layout="lista", titulo="Órgãos públicos", itens=["Ação", "Revisão"]) for _ in range(3)]
+        for modo in ["classic","legado"]:
+            construir.ERROS.clear()
+            construir.validar(dict(copy.deepcopy(d),modo=modo),ROOT)
+            self.assertEqual(any("três slides" in x for x in construir.ERROS), modo=="legado")
+        construir.ERROS.clear()

@@ -118,7 +118,7 @@ def resumir_slide(s):
     """Slide OK, compacto, para o relatorio.json: só o que a trava e o fazer.py precisam ler."""
     if not s.get("automatico_ok"):
         return s
-    chaves = ("slide", "layout", "titulo", "corpo_px", "titulo_px", "menor_fonte_px", "fracao_vazia", "maior_vazio",
+    chaves = ("estados_testados", "slide", "layout", "titulo", "corpo_px", "titulo_px", "menor_fonte_px", "fracao_vazia", "maior_vazio",
               "fontes_ok", "tela_ocupada", "ocupacao_ok", "encaixe_ok", "contraste_ok", "enfeites_ok", "estado_final_ok",
               "retrato_ok", "imagem_real", "visual", "arte_de_preenchimento", "quase_igual_ao_anterior",
               "anim", "apendice", "automatico_ok")
@@ -272,6 +272,9 @@ def main():
 
     # --- verificação incremental: o que precisa ser medido de novo ---
     cache = carregar_cache(proj) if a.incremental and not sel else {}
+    # Um rascunho não deve suprimir marcas nem deixar a tarja nas capturas finais.
+    if cache.get("rascunho") != build.get("rascunho"):
+        cache = {}
     if cache.get("build_hash") != build["hash"] and (deck.get("estilo") or deck.get("tema") in (None,"auto","")):
         cache = {}
     cache_slides, hashes_slide, alterados, remedidos, reaproveitados = selecionar_remedidos(
@@ -308,9 +311,12 @@ def main():
                 resultado["slides"].append(s)
                 hashes.append(cache_slides[str(n)]["dhash"])
                 continue
-            if deck.get("modo") == "studio":
+            etapas = pg.evaluate("i => SK.estados(i)", k) if deck.get("modo") == "studio" else 1
+            falhas_estado = []
+            if etapas > 1:
                 from estados import conferir
-                console.extend(conferir(pg, k, out))
+                falhas_estado = conferir(pg, k, out)
+                console.extend(falhas_estado)
             pg.evaluate(f"window.SK.ir({k})")
             pg.wait_for_timeout(120)
             png = out / "slides" / f"s{n:03d}.png"
@@ -333,7 +339,7 @@ def main():
             quase = bool(hashes) and ham(h, hashes[-1]) <= 10
             hashes.append(h)
             s = {
-                "slide": n, "layout": inf["layout"], "titulo": (deck["slides"][k].get("titulo") or "")[:90],
+                "estados_testados": etapas, "slide": n, "layout": inf["layout"], "titulo": (deck["slides"][k].get("titulo") or "")[:90],
                 "fontes_ok": ft["fontes_ok"], "menor_fonte_px": ft["min_px"], "corpo_px": inf["corpo"], "titulo_px": inf["titulo_px"],
                 "mediana_corpo_medida_px": ft["mediana_corpo_px"], "palavras": ft["palavras"],
                 "problemas_fonte": ft["problemas_fonte"][:12],
@@ -342,7 +348,7 @@ def main():
                 "retrato_ok": not faixas, "retrato_em_faixa": faixas, "contraste_ok": not ct, "problemas_contraste": ct[:8],
                 "imagem_real": inf["imagens"] > 0, "visual": bool(tem_visual), "arte_de_preenchimento": inf["arte"] > 0,
                 "quase_igual_ao_anterior": bool(quase),
-                "enfeites": en["reprova"], "enfeites_ok": not en["reprova"], "estado_final": en["final"], "estado_final_ok": not en["final"],
+                "enfeites": en["reprova"], "enfeites_ok": not en["reprova"], "estado_final": en["final"], "estado_final_ok": not en["final"] and not falhas_estado, "falhas_estado": falhas_estado,
                 "avisos": en["avisos"], "anim": en["anim"], "apendice": bool(deck["slides"][k].get("apendice")),
             }
             s["ocupacao_ok"] = politicas.ocupacao(deck, oc, res)
@@ -417,7 +423,7 @@ def main():
         resultado["automatico_ok"] = all(s["automatico_ok"] for s in ss) and (d["variacao_ok"] or d["variacao_diagnostica"]) and d["tecnico_ok"]
     # cache da rodada (só na verificação completa): resultado integral por slide + offline
     if not sel:
-        novo_cache = {"versao": CACHE_VERSAO, "build_hash": build["hash"],
+        novo_cache = {"versao": CACHE_VERSAO, "rascunho": build.get("rascunho"), "build_hash": build["hash"],
                       "slides": {str(s["slide"]): {"hash": hashes_slide[s["slide"]], "dhash": hashes[i],
                                                     "resultado": s} for i, s in enumerate(ss)},
                       "offline": {"build_hash": build["hash"], "resultado": offline}}

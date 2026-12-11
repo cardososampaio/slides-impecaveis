@@ -968,6 +968,12 @@
     window.addEventListener('resize', escalar);
     document.addEventListener('keydown', teclas);
     palco.addEventListener('click', (e) => {
+      const botao = e.target.closest('button[data-passo]');
+      if (botao && !FINAL && !document.body.classList.contains('sk-grade')) {
+        const passo = Number(botao.dataset.passo);
+        if (Number.isInteger(passo) && passo >= 0 && passo < estados(atual)) estado(atual, passo);
+        return;
+      }
       if (controle(e.target)) return;
       if (document.body.classList.contains('sk-grade')) { const s = e.target.closest('.sk-slide'); if (s) { ir(+s.dataset.i); grade(); } return; }
       if (e.clientX > window.innerWidth * 0.3) proximo(); else anterior();
@@ -987,7 +993,8 @@
   function estado(i, passo) {
     if (!Number.isInteger(i) || !Number.isInteger(passo) || passo < 0 || passo >= estados(i))
       throw new RangeError('Estado inexistente');
-    ir(i, { semHash: true, fim: true });
+    if (atual !== i) ir(i, { semHash: true, fim: true });
+    else { interromper(); trocar(secs(), i); }
     grupos(secs()[i], '[data-etapa]').forEach((els,j) => esconder(els,j >= passo));
   }
   window.SK = {

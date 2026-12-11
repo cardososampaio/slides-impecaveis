@@ -49,7 +49,7 @@ def sugerir(deck, *, ranking=False):
     ordem = sorted(TEMAS, key=lambda t: (-nota[t], t))
     if ranking:
         # Um tema mencionado pelo nome é uma indicação explícita de direção.
-        direcao = _n(con.get("mundo", "") + " " + str(deck.get("direcao", "")))
+        direcao = _n(str(con.get("mundo", "")) + " " + str(deck.get("direcao", "")))
         return sorted(ordem, key=lambda t: -(nota[t] + 8 * int(t in direcao.split())))
     segura = next(t for t in ordem if TEMAS[t]["ousadia"] <= 2 and TEMAS[t]["formalidade"] != "baixa")
     ousada = next((t for t in ordem if TEMAS[t]["ousadia"] == 3 and t != segura and nota[t] >= 0), next(t for t in ordem if t != segura))
